@@ -1,40 +1,40 @@
 "use strict";
 
 const categories = [
-  { name: "Gaming Mice", icon: "⌖" },
-  { name: "Gaming Keyboards", icon: "⌨" },
-  { name: "Gaming Headsets", icon: "◖" },
-  { name: "Gaming Mouse Pads", icon: "▱" },
-  { name: "Graphics Cards (GPU)", icon: "▤" },
-  { name: "SSD Storage", icon: "▣" },
-  { name: "HDD Storage", icon: "◉" },
-  { name: "Computer Cases / PC Boxes", icon: "▥" },
-  { name: "RAM", icon: "▥" },
-  { name: "Processors (CPU)", icon: "▦" },
-  { name: "Motherboards", icon: "▦" },
-  { name: "Power Supplies", icon: "ϟ" },
-  { name: "CPU Coolers", icon: "❄" },
-  { name: "Monitors", icon: "▱" },
-  { name: "Gaming Accessories", icon: "✦" }
+  { name: "Gaming Mice", icon: "⌖", image: "photo-1527814050087-3793815479db" },
+  { name: "Gaming Keyboards", icon: "⌨", image: "photo-1587829741301-dc798b83add3" },
+  { name: "Gaming Headsets", icon: "◖", image: "photo-1599669454699-248893623440" },
+  { name: "Gaming Mouse Pads", icon: "▱", image: "photo-1769991442675-02ef3361883a" },
+  { name: "Graphics Cards (GPU)", icon: "▤", image: "photo-1591488320449-011701bb6704" },
+  { name: "SSD Storage", icon: "▣", image: "photo-1686705562930-4f3e46f620d8" },
+  { name: "HDD Storage", icon: "◉", image: "photo-1531492746076-161ca9bcad58" },
+  { name: "Computer Cases / PC Boxes", icon: "▥", image: "photo-1675893857450-783969c8922f" },
+  { name: "RAM", icon: "▥", image: "photo-1562976540-1502c2145186" },
+  { name: "Processors (CPU)", icon: "▦", image: "photo-1494083306499-e22e4a457632" },
+  { name: "Motherboards", icon: "▦", image: "photo-1712701815718-29f5fe510c0e" },
+  { name: "Power Supplies", icon: "ϟ", image: "photo-1659856577105-c8ec1a364aa0" },
+  { name: "CPU Coolers", icon: "❄", image: "photo-1760623227551-2eae8f9cb675" },
+  { name: "Monitors", icon: "▱", image: "photo-1527443224154-c4a3942d3acf" },
+  { name: "Gaming Accessories", icon: "✦", image: "photo-1585620385456-4759f9b5c7d9" }
 ];
 
 const products = [
   { id: "mouse-viper", name: "Viper X Pro Wireless Gaming Mouse", category: "Gaming Mice", price: 79.99, originalPrice: 99.99, rating: 4.9, reviews: 284, badge: "Best seller", bestseller: true, image: "photo-1527814050087-3793815479db" },
   { id: "keyboard-apex", name: "Apex 75 RGB Mechanical Keyboard", category: "Gaming Keyboards", price: 129.99, originalPrice: 159.99, rating: 4.8, reviews: 196, badge: "Popular", bestseller: true, image: "photo-1587829741301-dc798b83add3" },
   { id: "headset-sonic", name: "Sonic Pro 7.1 Surround Headset", category: "Gaming Headsets", price: 89.99, originalPrice: 119.99, rating: 4.8, reviews: 152, badge: "−25%", bestseller: true, image: "photo-1599669454699-248893623440" },
-  { id: "pad-control", name: "Control XL Extended RGB Mouse Pad", category: "Gaming Mouse Pads", price: 34.99, originalPrice: 44.99, rating: 4.7, reviews: 93, badge: "−22%", bestseller: false, image: "photo-1615663245857-ac93bb7c39e7" },
+  { id: "pad-control", name: "Control XL Extended RGB Mouse Pad", category: "Gaming Mouse Pads", price: 34.99, originalPrice: 44.99, rating: 4.7, reviews: 93, badge: "−22%", bestseller: false, image: "photo-1769991442675-02ef3361883a" },
   { id: "gpu-rtx", name: "GeForce RTX 4070 SUPER 12GB", category: "Graphics Cards (GPU)", price: 629.99, originalPrice: 699.99, rating: 4.9, reviews: 118, badge: "Top rated", bestseller: true, image: "photo-1591488320449-011701bb6704" },
-  { id: "ssd-nvme", name: "Falcon 2TB NVMe Gen4 SSD", category: "SSD Storage", price: 139.99, originalPrice: 179.99, rating: 4.8, reviews: 207, badge: "−22%", bestseller: true, image: "photo-1597872200969-2b65d56bd16b" },
+  { id: "ssd-nvme", name: "Falcon 2TB NVMe Gen4 SSD", category: "SSD Storage", price: 139.99, originalPrice: 179.99, rating: 4.8, reviews: 207, badge: "−22%", bestseller: true, image: "photo-1686705562930-4f3e46f620d8" },
   { id: "hdd-iron", name: "IronWolf 4TB Performance HDD", category: "HDD Storage", price: 104.99, originalPrice: 119.99, rating: 4.6, reviews: 76, badge: "Great value", bestseller: false, image: "photo-1531492746076-161ca9bcad58" },
-  { id: "case-phantom", name: "Phantom Airflow ATX Mid-Tower Case", category: "Computer Cases / PC Boxes", price: 119.99, originalPrice: 149.99, rating: 4.7, reviews: 84, badge: "−20%", bestseller: false, image: "photo-1587202372775-e229f172b9d7" },
+  { id: "case-phantom", name: "Phantom Airflow ATX Mid-Tower Case", category: "Computer Cases / PC Boxes", price: 119.99, originalPrice: 149.99, rating: 4.7, reviews: 84, badge: "−20%", bestseller: false, image: "photo-1675893857450-783969c8922f" },
   { id: "ram-venom", name: "Venom RGB DDR5 32GB 6000MHz", category: "RAM", price: 109.99, originalPrice: 134.99, rating: 4.9, reviews: 132, badge: "Best seller", bestseller: true, image: "photo-1562976540-1502c2145186" },
-  { id: "cpu-ryzen", name: "Ryzen 7 7800X3D Desktop Processor", category: "Processors (CPU)", price: 389.99, originalPrice: 449.99, rating: 5.0, reviews: 164, badge: "Top rated", bestseller: true, image: "photo-1555617981-dac3880eac6e" },
-  { id: "board-strike", name: "Strike X670E WiFi Gaming Motherboard", category: "Motherboards", price: 279.99, originalPrice: 329.99, rating: 4.7, reviews: 68, badge: "−15%", bestseller: false, image: "photo-1518770660439-4636190af475" },
-  { id: "psu-titan", name: "Titan 850W 80+ Gold Fully Modular PSU", category: "Power Supplies", price: 129.99, originalPrice: 149.99, rating: 4.8, reviews: 91, badge: "Quiet power", bestseller: false, image: "photo-1587202372634-32705e3bf49c" },
-  { id: "cooler-frost", name: "FrostFlow 360 ARGB Liquid CPU Cooler", category: "CPU Coolers", price: 159.99, originalPrice: 189.99, rating: 4.8, reviews: 57, badge: "New", bestseller: false, isNew: true, image: "photo-1587202372775-e229f172b9d7" },
+  { id: "cpu-ryzen", name: "Ryzen 7 7800X3D Desktop Processor", category: "Processors (CPU)", price: 389.99, originalPrice: 449.99, rating: 5.0, reviews: 164, badge: "Top rated", bestseller: true, image: "photo-1494083306499-e22e4a457632" },
+  { id: "board-strike", name: "Strike X670E WiFi Gaming Motherboard", category: "Motherboards", price: 279.99, originalPrice: 329.99, rating: 4.7, reviews: 68, badge: "−15%", bestseller: false, image: "photo-1712701815718-29f5fe510c0e" },
+  { id: "psu-titan", name: "Titan 850W 80+ Gold Fully Modular PSU", category: "Power Supplies", price: 129.99, originalPrice: 149.99, rating: 4.8, reviews: 91, badge: "Quiet power", bestseller: false, image: "photo-1659856577105-c8ec1a364aa0" },
+  { id: "cooler-frost", name: "FrostFlow 360 ARGB Liquid CPU Cooler", category: "CPU Coolers", price: 159.99, originalPrice: 189.99, rating: 4.8, reviews: 57, badge: "New", bestseller: false, isNew: true, image: "photo-1760623227551-2eae8f9cb675" },
   { id: "monitor-pulse", name: "Pulse 27-inch QHD 165Hz Gaming Monitor", category: "Monitors", price: 299.99, originalPrice: 359.99, rating: 4.9, reviews: 103, badge: "−17%", bestseller: true, image: "photo-1527443224154-c4a3942d3acf" },
-  { id: "accessory-stream", name: "StreamDeck Mini Creator Control Pad", category: "Gaming Accessories", price: 69.99, originalPrice: 79.99, rating: 4.6, reviews: 42, badge: "New", bestseller: false, isNew: true, image: "photo-1593305841991-05c297ba4575" },
-  { id: "mouse-phantom", name: "Phantom Featherlight 58g Gaming Mouse", category: "Gaming Mice", price: 54.99, originalPrice: 69.99, rating: 4.7, reviews: 67, badge: "−21%", bestseller: false, isNew: true, image: "photo-1615663245857-ac93bb7c39e7" },
+  { id: "accessory-stream", name: "StreamDeck Mini Creator Control Pad", category: "Gaming Accessories", price: 69.99, originalPrice: 79.99, rating: 4.6, reviews: 42, badge: "New", bestseller: false, isNew: true, image: "photo-1705290640944-16e5ee669c2b" },
+  { id: "mouse-phantom", name: "Phantom Featherlight 58g Gaming Mouse", category: "Gaming Mice", price: 54.99, originalPrice: 69.99, rating: 4.7, reviews: 67, badge: "−21%", bestseller: false, isNew: true, image: "photo-1771444700533-ff7aa34d29fe" },
   { id: "keyboard-tkl", name: "Nova TKL Hot-Swap Mechanical Keyboard", category: "Gaming Keyboards", price: 99.99, originalPrice: 124.99, rating: 4.8, reviews: 81, badge: "New", bestseller: false, isNew: true, image: "photo-1595225476474-87563907a212" },
   { id: "headset-wireless", name: "Atmos Wireless Gaming Headset", category: "Gaming Headsets", price: 149.99, originalPrice: 179.99, rating: 4.8, reviews: 74, badge: "New", bestseller: false, isNew: true, image: "photo-1546435770-a3e426bf472b" }
 ];
@@ -42,7 +42,10 @@ const products = [
 const CART_STORAGE_KEY = "beast-e5-cart-v1";
 const FAVORITES_STORAGE_KEY = "beast-e5-favorites-v1";
 const imageUrl = (photoId, width = 620) =>
-  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=${width}&q=82`;
+  `https://images.unsplash.com/${photoId}?auto=format&fit=max&w=${width}&q=80`;
+const fallbackImageUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#142b42"/><stop offset="1" stop-color="#080d15"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><path d="M400 145 540 225v150l-140 80-140-80V225z" fill="none" stroke="#39a9ff" stroke-width="8"/><path d="m425 210-105 145h85l-25 75 110-150h-80z" fill="#39a9ff"/><text x="400" y="520" fill="#eaf5ff" font-family="Arial,sans-serif" font-size="26" text-anchor="middle" letter-spacing="8">BEAST-E5</text></svg>'
+)}`;
 
 const elements = {
   categoryGrid: document.querySelector("#category-grid"),
@@ -94,6 +97,7 @@ function renderCategories() {
   elements.categoryGrid.innerHTML = categories.map(category => {
     const count = products.filter(product => product.category === category.name).length;
     return `<button class="category-card" type="button" data-category="${category.name}" aria-label="Browse ${category.name}">
+      <img class="category-photo" src="${imageUrl(category.image, 420)}" alt="" loading="lazy" decoding="async">
       <span class="category-icon" aria-hidden="true">${category.icon}</span>
       <strong>${category.name}</strong><span>${count} ${count === 1 ? "product" : "products"} <span aria-hidden="true">→</span></span>
     </button>`;
@@ -111,7 +115,7 @@ function productCard(product) {
 
   return `<article class="product-card">
     <div class="product-image-wrap">
-      <img class="product-image" src="${imageUrl(product.image)}" alt="${product.name}" loading="lazy">
+      <img class="product-image" src="${imageUrl(product.image)}" alt="${product.name}" loading="lazy" decoding="async">
       <span class="product-badge ${badgeClass}">${product.badge}</span>
       <button class="wishlist-button${isFavorite ? " is-favorite" : ""}" type="button" data-action="favorite" data-id="${product.id}" aria-label="${isFavorite ? "Remove from" : "Add to"} wishlist" aria-pressed="${isFavorite}">♡</button>
     </div>
@@ -196,7 +200,7 @@ function updateCart() {
   elements.cartItems.innerHTML = cart.map(item => {
     const product = products.find(entry => entry.id === item.id);
     return `<article class="cart-item">
-      <img src="${imageUrl(product.image, 180)}" alt="">
+      <img src="${imageUrl(product.image, 180)}" alt="${product.name}" loading="lazy" decoding="async">
       <div><h3>${product.name}</h3><span class="cart-item-price">$${product.price.toFixed(2)} each</span>
         <div class="quantity-control" aria-label="Quantity controls for ${product.name}">
           <button type="button" data-action="decrease" data-id="${product.id}" aria-label="Decrease quantity">−</button>
@@ -302,6 +306,13 @@ function startCountdown() {
     document.querySelector("#timer-seconds").textContent = String(remaining % 60).padStart(2, "0");
   }, 1000);
 }
+
+document.addEventListener("error", event => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || image.dataset.fallbackApplied) return;
+  image.dataset.fallbackApplied = "true";
+  image.src = fallbackImageUrl;
+}, true);
 
 renderCategories();
 renderProducts();
