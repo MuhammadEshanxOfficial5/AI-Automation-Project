@@ -1,0 +1,395 @@
+"use strict";
+
+const categories = [
+  { name: "Gaming Mice", icon: "⌖" },
+  { name: "Gaming Keyboards", icon: "⌨" },
+  { name: "Gaming Headsets", icon: "◖" },
+  { name: "Gaming Mouse Pads", icon: "▱" },
+  { name: "Graphics Cards (GPU)", icon: "▤" },
+  { name: "SSD Storage", icon: "▣" },
+  { name: "HDD Storage", icon: "◉" },
+  { name: "Computer Cases / PC Boxes", icon: "▥" },
+  { name: "RAM", icon: "▥" },
+  { name: "Processors (CPU)", icon: "▦" },
+  { name: "Motherboards", icon: "▦" },
+  { name: "Power Supplies", icon: "ϟ" },
+  { name: "CPU Coolers", icon: "❄" },
+  { name: "Monitors", icon: "▱" },
+  { name: "Gaming Accessories", icon: "✦" }
+];
+
+const products = [
+  { id: "mouse-viper", name: "Viper X Pro Wireless Gaming Mouse", category: "Gaming Mice", price: 79.99, originalPrice: 99.99, rating: 4.9, reviews: 284, badge: "Best seller", bestseller: true, image: "photo-1527814050087-3793815479db" },
+  { id: "keyboard-apex", name: "Apex 75 RGB Mechanical Keyboard", category: "Gaming Keyboards", price: 129.99, originalPrice: 159.99, rating: 4.8, reviews: 196, badge: "Popular", bestseller: true, image: "photo-1587829741301-dc798b83add3" },
+  { id: "headset-sonic", name: "Sonic Pro 7.1 Surround Headset", category: "Gaming Headsets", price: 89.99, originalPrice: 119.99, rating: 4.8, reviews: 152, badge: "−25%", bestseller: true, image: "photo-1599669454699-248893623440" },
+  { id: "pad-control", name: "Control XL Extended RGB Mouse Pad", category: "Gaming Mouse Pads", price: 34.99, originalPrice: 44.99, rating: 4.7, reviews: 93, badge: "−22%", bestseller: false, image: "photo-1615663245857-ac93bb7c39e7" },
+  { id: "gpu-rtx", name: "GeForce RTX 4070 SUPER 12GB", category: "Graphics Cards (GPU)", price: 629.99, originalPrice: 699.99, rating: 4.9, reviews: 118, badge: "Top rated", bestseller: true, image: "photo-1591488320449-011701bb6704" },
+  { id: "ssd-nvme", name: "Falcon 2TB NVMe Gen4 SSD", category: "SSD Storage", price: 139.99, originalPrice: 179.99, rating: 4.8, reviews: 207, badge: "−22%", bestseller: true, image: "photo-1597872200969-2b65d56bd16b" },
+  { id: "hdd-iron", name: "IronWolf 4TB Performance HDD", category: "HDD Storage", price: 104.99, originalPrice: 119.99, rating: 4.6, reviews: 76, badge: "Great value", bestseller: false, image: "photo-1531492746076-161ca9bcad58" },
+  { id: "case-phantom", name: "Phantom Airflow ATX Mid-Tower Case", category: "Computer Cases / PC Boxes", price: 119.99, originalPrice: 149.99, rating: 4.7, reviews: 84, badge: "−20%", bestseller: false, image: "photo-1587202372775-e229f172b9d7" },
+  { id: "ram-venom", name: "Venom RGB DDR5 32GB 6000MHz", category: "RAM", price: 109.99, originalPrice: 134.99, rating: 4.9, reviews: 132, badge: "Best seller", bestseller: true, image: "photo-1562976540-1502c2145186" },
+  { id: "cpu-ryzen", name: "Ryzen 7 7800X3D Desktop Processor", category: "Processors (CPU)", price: 389.99, originalPrice: 449.99, rating: 5.0, reviews: 164, badge: "Top rated", bestseller: true, image: "photo-1555617981-dac3880eac6e" },
+  { id: "board-strike", name: "Strike X670E WiFi Gaming Motherboard", category: "Motherboards", price: 279.99, originalPrice: 329.99, rating: 4.7, reviews: 68, badge: "−15%", bestseller: false, image: "photo-1518770660439-4636190af475" },
+  { id: "psu-titan", name: "Titan 850W 80+ Gold Fully Modular PSU", category: "Power Supplies", price: 129.99, originalPrice: 149.99, rating: 4.8, reviews: 91, badge: "Quiet power", bestseller: false, image: "photo-1587202372634-32705e3bf49c" },
+  { id: "cooler-frost", name: "FrostFlow 360 ARGB Liquid CPU Cooler", category: "CPU Coolers", price: 159.99, originalPrice: 189.99, rating: 4.8, reviews: 57, badge: "New", bestseller: false, isNew: true, image: "photo-1587202372775-e229f172b9d7" },
+  { id: "monitor-pulse", name: "Pulse 27-inch QHD 165Hz Gaming Monitor", category: "Monitors", price: 299.99, originalPrice: 359.99, rating: 4.9, reviews: 103, badge: "−17%", bestseller: true, image: "photo-1527443224154-c4a3942d3acf" },
+  { id: "accessory-stream", name: "StreamDeck Mini Creator Control Pad", category: "Gaming Accessories", price: 69.99, originalPrice: 79.99, rating: 4.6, reviews: 42, badge: "New", bestseller: false, isNew: true, image: "photo-1593305841991-05c297ba4575" },
+  { id: "mouse-phantom", name: "Phantom Featherlight 58g Gaming Mouse", category: "Gaming Mice", price: 54.99, originalPrice: 69.99, rating: 4.7, reviews: 67, badge: "−21%", bestseller: false, isNew: true, image: "photo-1615663245857-ac93bb7c39e7" },
+  { id: "keyboard-tkl", name: "Nova TKL Hot-Swap Mechanical Keyboard", category: "Gaming Keyboards", price: 99.99, originalPrice: 124.99, rating: 4.8, reviews: 81, badge: "New", bestseller: false, isNew: true, image: "photo-1595225476474-87563907a212" },
+  { id: "headset-wireless", name: "Atmos Wireless Gaming Headset", category: "Gaming Headsets", price: 149.99, originalPrice: 179.99, rating: 4.8, reviews: 74, badge: "New", bestseller: false, isNew: true, image: "photo-1546435770-a3e426bf472b" }
+];
+
+const CART_STORAGE_KEY = "beast-e5-cart-v1";
+const FAVORITES_STORAGE_KEY = "beast-e5-favorites-v1";
+const imageUrl = (photoId, width = 620) =>
+  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=${width}&q=82`;
+
+const elements = {
+  categoryGrid: document.querySelector("#category-grid"),
+  categoryFilter: document.querySelector("#category-filter"),
+  priceFilter: document.querySelector("#price-filter"),
+  sortFilter: document.querySelector("#sort-filter"),
+  productGrid: document.querySelector("#product-grid"),
+  bestsellerGrid: document.querySelector("#bestseller-grid"),
+  dealsGrid: document.querySelector("#deals-grid"),
+  newArrivalsGrid: document.querySelector("#new-arrivals-grid"),
+  catalogCount: document.querySelector("#catalog-count"),
+  search: document.querySelector("#site-search"),
+  searchStatus: document.querySelector("#search-status"),
+  emptyState: document.querySelector("#empty-state"),
+  cartDrawer: document.querySelector("#cart-drawer"),
+  cartItems: document.querySelector("#cart-items"),
+  cartEmpty: document.querySelector("#cart-empty"),
+  cartFooter: document.querySelector("#cart-footer"),
+  drawerBackdrop: document.querySelector("#drawer-backdrop"),
+  toast: document.querySelector("#toast")
+};
+
+function readStorage(key, fallback) {
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? JSON.parse(stored) : fallback;
+  } catch (error) {
+    console.warn(`Could not read ${key} from local storage.`, error);
+    return fallback;
+  }
+}
+
+let cart = readStorage(CART_STORAGE_KEY, []);
+if (!Array.isArray(cart)) cart = [];
+let favorites = readStorage(FAVORITES_STORAGE_KEY, []);
+if (!Array.isArray(favorites)) favorites = [];
+let toastTimeout;
+
+function persist(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    console.warn(`Could not save ${key} to local storage.`, error);
+    showToast("Your browser couldn't save this change for next time.");
+  }
+}
+
+function renderCategories() {
+  elements.categoryGrid.innerHTML = categories.map(category => {
+    const count = products.filter(product => product.category === category.name).length;
+    return `<button class="category-card" type="button" data-category="${category.name}" aria-label="Browse ${category.name}">
+      <span class="category-icon" aria-hidden="true">${category.icon}</span>
+      <strong>${category.name}</strong><span>${count} ${count === 1 ? "product" : "products"} <span aria-hidden="true">→</span></span>
+    </button>`;
+  }).join("");
+
+  elements.categoryFilter.insertAdjacentHTML("beforeend", categories.map(category =>
+    `<option value="${category.name}">${category.name}</option>`
+  ).join(""));
+}
+
+function productCard(product) {
+  const discount = Math.round((1 - product.price / product.originalPrice) * 100);
+  const isFavorite = favorites.includes(product.id);
+  const badgeClass = product.isNew ? "badge-new" : (discount >= 20 ? "badge-sale" : "");
+
+  return `<article class="product-card">
+    <div class="product-image-wrap">
+      <img class="product-image" src="${imageUrl(product.image)}" alt="${product.name}" loading="lazy">
+      <span class="product-badge ${badgeClass}">${product.badge}</span>
+      <button class="wishlist-button${isFavorite ? " is-favorite" : ""}" type="button" data-action="favorite" data-id="${product.id}" aria-label="${isFavorite ? "Remove from" : "Add to"} wishlist" aria-pressed="${isFavorite}">♡</button>
+    </div>
+    <div class="product-details">
+      <span class="product-category">${product.category}</span>
+      <h3 class="product-name">${product.name}</h3>
+      <div class="product-rating" aria-label="${product.rating} out of 5 stars">
+        <span class="stars" aria-hidden="true">★★★★★</span><strong>${product.rating.toFixed(1)}</strong><span class="rating-count">(${product.reviews})</span>
+      </div>
+      <div class="product-price-row"><strong class="product-price">$${product.price.toFixed(2)}</strong><span class="product-old-price">$${product.originalPrice.toFixed(2)}</span><span class="product-discount">-${discount}%</span></div>
+      <div class="product-buttons"><button type="button" data-action="add" data-id="${product.id}">Add to cart</button><button type="button" class="buy-button" data-action="buy" data-id="${product.id}">Buy now</button></div>
+    </div>
+  </article>`;
+}
+
+function renderProducts() {
+  const bestsellers = products.filter(product => product.bestseller).slice(0, 4);
+  const deals = products.filter(product => (product.originalPrice - product.price) / product.originalPrice >= 0.2).slice(0, 4);
+  const newArrivals = products.filter(product => product.isNew).slice(0, 4);
+  elements.bestsellerGrid.innerHTML = bestsellers.map(productCard).join("");
+  elements.dealsGrid.innerHTML = deals.map(productCard).join("");
+  elements.newArrivalsGrid.innerHTML = newArrivals.map(productCard).join("");
+
+  const query = elements.search.value.trim().toLocaleLowerCase();
+  const selectedCategory = elements.categoryFilter.value;
+  const priceRange = elements.priceFilter.value;
+  let visibleProducts = products.filter(product => {
+    const matchesText = !query ||
+      product.name.toLocaleLowerCase().includes(query) ||
+      product.category.toLocaleLowerCase().includes(query);
+    const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
+    const matchesPrice = priceRange === "all" || (() => {
+      const [min, max] = priceRange.split("-").map(Number);
+      return product.price >= min && product.price < max;
+    })();
+    return matchesText && matchesCategory && matchesPrice;
+  });
+
+  switch (elements.sortFilter.value) {
+    case "price-low":
+      visibleProducts.sort((a, b) => a.price - b.price);
+      break;
+    case "price-high":
+      visibleProducts.sort((a, b) => b.price - a.price);
+      break;
+    case "rating":
+      visibleProducts.sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+      break;
+    case "newest":
+      visibleProducts.sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)));
+      break;
+    default:
+      visibleProducts.sort((a, b) => Number(b.bestseller) - Number(a.bestseller));
+  }
+
+  elements.productGrid.innerHTML = visibleProducts.map(productCard).join("");
+  elements.catalogCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? "item" : "items"}`;
+  elements.emptyState.hidden = visibleProducts.length > 0;
+  elements.productGrid.hidden = visibleProducts.length === 0;
+  elements.searchStatus.textContent = query ? `Showing results for “${elements.search.value.trim()}”` : "";
+}
+
+function showToast(message) {
+  elements.toast.textContent = message;
+  elements.toast.classList.add("is-visible");
+  window.clearTimeout(toastTimeout);
+  toastTimeout = window.setTimeout(() => elements.toast.classList.remove("is-visible"), 2600);
+}
+
+function updateCart() {
+  cart = cart.filter(item => products.some(product => product.id === item.id) && Number.isInteger(item.quantity) && item.quantity > 0);
+  persist(CART_STORAGE_KEY, cart);
+  const totalItems = cart.reduce((total, item) => total + item.quantity, 0);
+  const totalPrice = cart.reduce((total, item) => {
+    const product = products.find(entry => entry.id === item.id);
+    return total + product.price * item.quantity;
+  }, 0);
+  document.querySelector("#cart-count").textContent = totalItems > 99 ? "99+" : String(totalItems);
+  document.querySelector("#drawer-count").textContent = `(${totalItems})`;
+  document.querySelector("#cart-subtotal").textContent = `$${totalPrice.toFixed(2)}`;
+
+  elements.cartItems.innerHTML = cart.map(item => {
+    const product = products.find(entry => entry.id === item.id);
+    return `<article class="cart-item">
+      <img src="${imageUrl(product.image, 180)}" alt="">
+      <div><h3>${product.name}</h3><span class="cart-item-price">$${product.price.toFixed(2)} each</span>
+        <div class="quantity-control" aria-label="Quantity controls for ${product.name}">
+          <button type="button" data-action="decrease" data-id="${product.id}" aria-label="Decrease quantity">−</button>
+          <span>${item.quantity}</span>
+          <button type="button" data-action="increase" data-id="${product.id}" aria-label="Increase quantity">+</button>
+        </div>
+      </div>
+      <div class="cart-item-side"><strong>$${(product.price * item.quantity).toFixed(2)}</strong><button class="remove-item" type="button" data-action="remove" data-id="${product.id}">Remove</button></div>
+    </article>`;
+  }).join("");
+  elements.cartEmpty.classList.toggle("is-visible", cart.length === 0);
+  elements.cartFooter.classList.toggle("is-hidden", cart.length === 0);
+  elements.cartItems.hidden = cart.length === 0;
+
+  const amountUntilFreeShipping = Math.max(0, 150 - totalPrice);
+  document.querySelector("#shipping-message").innerHTML = amountUntilFreeShipping === 0
+    ? "<strong>You've unlocked free shipping!</strong>"
+    : `You're <strong>$${amountUntilFreeShipping.toFixed(2)}</strong> away from free shipping`;
+  document.querySelector("#shipping-progress-bar").style.width = `${Math.min(100, (totalPrice / 150) * 100)}%`;
+}
+
+function addToCart(productId, openDrawer = false) {
+  const product = products.find(entry => entry.id === productId);
+  if (!product) {
+    showToast("That product is no longer available.");
+    return;
+  }
+  const item = cart.find(entry => entry.id === productId);
+  if (item) item.quantity += 1;
+  else cart.push({ id: productId, quantity: 1 });
+  updateCart();
+  if (openDrawer) openCart();
+  else showToast(`${product.name} added to your cart.`);
+}
+
+function openCart() {
+  elements.cartDrawer.classList.add("is-open");
+  elements.drawerBackdrop.classList.add("is-open");
+  elements.cartDrawer.setAttribute("aria-hidden", "false");
+  document.body.classList.add("has-open-drawer");
+  document.querySelector("#close-cart").focus();
+}
+
+function closeCart() {
+  elements.cartDrawer.classList.remove("is-open");
+  elements.drawerBackdrop.classList.remove("is-open");
+  elements.cartDrawer.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("has-open-drawer");
+}
+
+function clearFilters() {
+  elements.search.value = "";
+  elements.categoryFilter.value = "all";
+  elements.priceFilter.value = "all";
+  elements.sortFilter.value = "featured";
+  renderProducts();
+}
+
+function handleProductAction(event) {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const { action, id } = button.dataset;
+  if (action === "add") addToCart(id);
+  if (action === "buy") addToCart(id, true);
+  if (action === "favorite") {
+    favorites = favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id];
+    persist(FAVORITES_STORAGE_KEY, favorites);
+    renderProducts();
+    showToast(favorites.includes(id) ? "Saved to your wishlist." : "Removed from your wishlist.");
+  }
+}
+
+function handleCartAction(event) {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const item = cart.find(entry => entry.id === button.dataset.id);
+  if (!item) return;
+  if (button.dataset.action === "increase") item.quantity += 1;
+  if (button.dataset.action === "decrease") item.quantity -= 1;
+  if (button.dataset.action === "remove" || item.quantity < 1) {
+    cart = cart.filter(entry => entry.id !== button.dataset.id);
+  }
+  updateCart();
+}
+
+function setAccountMode(mode) {
+  const isSignup = mode === "signup";
+  document.querySelector("#account-title").textContent = isSignup ? "Create your account" : "Sign in";
+  document.querySelector("#account-submit").innerHTML = `${isSignup ? "Create account" : "Sign in"} <span>→</span>`;
+  document.querySelector("#account-password").autocomplete = isSignup ? "new-password" : "current-password";
+  document.querySelector("#account-switch").innerHTML = isSignup
+    ? 'Already in the squad? <button type="button">Sign in</button>'
+    : 'New here? <button type="button">Create an account</button>';
+  document.querySelector("#account-message").textContent = "";
+}
+
+function startCountdown() {
+  let remaining = 8 * 60 * 60 + 42 * 60 + 18;
+  window.setInterval(() => {
+    remaining = remaining > 0 ? remaining - 1 : 8 * 60 * 60 + 42 * 60 + 18;
+    document.querySelector("#timer-hours").textContent = String(Math.floor(remaining / 3600)).padStart(2, "0");
+    document.querySelector("#timer-minutes").textContent = String(Math.floor((remaining % 3600) / 60)).padStart(2, "0");
+    document.querySelector("#timer-seconds").textContent = String(remaining % 60).padStart(2, "0");
+  }, 1000);
+}
+
+renderCategories();
+renderProducts();
+updateCart();
+startCountdown();
+document.querySelector("#current-year").textContent = String(new Date().getFullYear());
+
+document.querySelector("#search-form").addEventListener("submit", event => {
+  event.preventDefault();
+  renderProducts();
+  document.querySelector("#products").scrollIntoView({ behavior: "smooth" });
+});
+elements.search.addEventListener("input", renderProducts);
+elements.categoryFilter.addEventListener("change", renderProducts);
+elements.priceFilter.addEventListener("change", renderProducts);
+elements.sortFilter.addEventListener("change", renderProducts);
+elements.productGrid.addEventListener("click", handleProductAction);
+elements.bestsellerGrid.addEventListener("click", handleProductAction);
+elements.dealsGrid.addEventListener("click", handleProductAction);
+elements.newArrivalsGrid.addEventListener("click", handleProductAction);
+elements.categoryGrid.addEventListener("click", event => {
+  const categoryCard = event.target.closest("[data-category]");
+  if (!categoryCard) return;
+  elements.categoryFilter.value = categoryCard.dataset.category;
+  renderProducts();
+  document.querySelector("#products").scrollIntoView({ behavior: "smooth" });
+});
+document.querySelector("#clear-filters").addEventListener("click", clearFilters);
+document.querySelector("#empty-clear").addEventListener("click", clearFilters);
+document.querySelector("#cart-trigger").addEventListener("click", openCart);
+document.querySelector("#close-cart").addEventListener("click", closeCart);
+document.querySelector("#continue-shopping").addEventListener("click", () => {
+  closeCart();
+  document.querySelector("#products").scrollIntoView({ behavior: "smooth" });
+});
+elements.drawerBackdrop.addEventListener("click", closeCart);
+elements.cartItems.addEventListener("click", handleCartAction);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeCart();
+});
+
+document.querySelectorAll(".account-trigger").forEach(button => button.addEventListener("click", () => {
+  setAccountMode("signin");
+  document.querySelector("#account-dialog").showModal();
+}));
+document.querySelector("#signup-trigger").addEventListener("click", () => {
+  setAccountMode("signup");
+  document.querySelector("#account-dialog").showModal();
+});
+document.querySelector("#close-account").addEventListener("click", () => document.querySelector("#account-dialog").close());
+document.querySelector("#account-switch").addEventListener("click", event => {
+  if (event.target.tagName !== "BUTTON") return;
+  const isSignup = document.querySelector("#account-title").textContent !== "Sign in";
+  setAccountMode(isSignup ? "signin" : "signup");
+});
+document.querySelector("#account-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const isSignup = document.querySelector("#account-title").textContent !== "Sign in";
+  document.querySelector("#account-message").textContent = isSignup
+    ? "Account preview created. Checkout and sign-in are demo-only."
+    : "Welcome back! Sign-in is a storefront demo.";
+});
+document.querySelector("#checkout-button").addEventListener("click", () => {
+  if (cart.length === 0) return;
+  showToast("Checkout demo: your cart is ready. Connect a payment provider to accept orders.");
+});
+document.querySelector("#newsletter-form").addEventListener("submit", event => {
+  event.preventDefault();
+  document.querySelector("#newsletter-message").textContent = "You're on the list. Watch your inbox for the next drop!";
+  event.currentTarget.reset();
+});
+document.querySelector("#mobile-menu-toggle").addEventListener("click", event => {
+  const button = event.currentTarget;
+  const nav = document.querySelector("#main-nav");
+  const isOpen = nav.classList.toggle("is-open");
+  button.setAttribute("aria-expanded", String(isOpen));
+  button.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+});
+document.querySelector("#main-nav").addEventListener("click", event => {
+  const category = event.target.closest("[data-nav-category]");
+  if (category) {
+    elements.categoryFilter.value = category.dataset.navCategory;
+    renderProducts();
+  }
+  document.querySelector("#main-nav").classList.remove("is-open");
+  document.querySelector("#mobile-menu-toggle").setAttribute("aria-expanded", "false");
+});
+document.querySelectorAll("[data-nav-category]").forEach(link => link.addEventListener("click", () => {
+  elements.categoryFilter.value = link.dataset.navCategory;
+  renderProducts();
+}));
