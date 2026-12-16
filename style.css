@@ -302,7 +302,10 @@ body { background: #080806; }
 .announcement > i { background: #66512a; }
 .announcement strong { color: #fff0c1; }
 .site-header { background: #090806; border-bottom-color: #3a2b13; }
-.brand-logo { display: block; width: 176px; height: auto; filter: drop-shadow(0 0 8px #c28b3024); }
+.brand { gap: 11px; }
+.brand-logo { display: block; width: 78px; height: 78px; object-fit: contain; filter: drop-shadow(0 0 8px #c28b3024); }
+.brand-title { color: #f4e3ba; font: 600 16px/1.05 "Barlow Condensed", var(--font-display), sans-serif; letter-spacing: .035em; white-space: nowrap; }
+.brand-title small { display: block; margin-top: 5px; color: #d7ad57; font: 600 9px/1 "Barlow Condensed", var(--font-body), sans-serif; letter-spacing: .2em; text-transform: uppercase; }
 .search-form { border-color: #4a3a20; background: #100e0a; }
 .search-form:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px #d8ad5724, 0 0 18px #d8ad5714; }
 .search-form svg { stroke: #b8a47a; }
@@ -322,7 +325,7 @@ body { background: #080806; }
 .hero-content { width: 54%; padding-left: 6.2%; }
 .eyebrow, .section-kicker { color: #e7bd60; }
 .eyebrow-line { background: linear-gradient(90deg, #fff0b0, #9e6d23); }
-.hero h1.beast-title { display: flex; flex-direction: column; margin: 15px 0 3px; color: #f7d77c; background: linear-gradient(180deg, #fff6cf 5%, #e9bd57 43%, #a5671e 76%, #ffdf86 100%); background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 5px 16px #b1751e70); font: 700 clamp(72px, 8.3vw, 108px)/.72 "Teko", var(--font-display), sans-serif; letter-spacing: .015em; }
+.hero h1.beast-title { display: flex; flex-direction: column; margin: 15px 0 3px; color: #f7d77c; background: linear-gradient(180deg, #fff6cf 5%, #e9bd57 43%, #a5671e 76%, #ffdf86 100%); background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 5px 16px #b1751e70); font: 700 clamp(72px, 8.3vw, 108px)/.72 "Barlow Condensed", var(--font-display), sans-serif; letter-spacing: .015em; }
 .hero h1.beast-title > span:last-child { padding-left: .06em; font-size: .82em; letter-spacing: .11em; }
 .hero-content > p { margin: 13px 0 23px; color: #e8d8b7; font-size: 13px; font-weight: 700; letter-spacing: .14em; }
 .button-primary { background: linear-gradient(135deg, #f5d477, #bd8329); color: #171006; box-shadow: 0 6px 24px #d6a4403d; }
@@ -353,6 +356,7 @@ body { background: #080806; }
 .trust-icon { border-color: #72592c; color: var(--gold-bright); }
 .trust-inner small { color: #a79b83; }
 .section-heading h2, .about-copy h2, .support-intro h2, .newsletter-inner h2 { color: #f5f0e5; }
+.section-heading h2, .about-copy h2, .support-intro h2, .newsletter-inner h2, .deal-copy h2, .faq-panel h3, .drawer-header h2, .footer-column h3 { font-family: "Barlow Condensed", var(--font-display), sans-serif; font-weight: 600; letter-spacing: .035em; text-transform: uppercase; }
 .category-card { border-color: #4a3b22; background: #100e0a; box-shadow: inset 0 0 22px #d5a54008; }
 .category-card::after { background: linear-gradient(180deg, #08080612 0%, #08080650 43%, #080806ed 100%); }
 .category-card:hover { border-color: #e4bb60; background: #1a150b; box-shadow: 0 0 18px #d6a4402b, inset 0 0 28px #d6a44010; }
@@ -464,7 +468,10 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 }
 
 @media (max-width: 700px) {
-  .brand-logo { width: 146px; }
+  .brand-logo { width: 61px; height: 61px; }
+  .brand { gap: 8px; }
+  .brand-title { font-size: 13px; }
+  .brand-title small { margin-top: 4px; font-size: 8px; }
   .hero-content { width: 100%; }
   .hero h1.beast-title { margin-top: 12px; font-size: clamp(46px, 15.5vw, 63px); }
   .hero-content > p { font-size: 11px; letter-spacing: .1em; }
