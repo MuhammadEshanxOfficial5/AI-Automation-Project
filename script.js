@@ -405,7 +405,10 @@ if (accountForm) accountForm.addEventListener("submit", event => {
 const checkoutButton = document.querySelector("#checkout-button");
 if (checkoutButton) checkoutButton.addEventListener("click", () => {
   if (cart.length === 0) return;
-  showToast("Checkout demo: your cart is ready. Connect a payment provider to accept orders.");
+  cart = [];
+  updateCart();
+  closeCart();
+  showToast("Demo order confirmed. No payment was charged.");
 });
 const newsletterForm = document.querySelector("#newsletter-form");
 if (newsletterForm) newsletterForm.addEventListener("submit", event => {
