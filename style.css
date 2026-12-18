@@ -341,7 +341,7 @@ body { background: #080806; }
 .hero-proof small { color: #b1a68d; }
 .hero-art { z-index: 1; inset: 0 0 0 39%; background: radial-gradient(ellipse at 75% 48%, #9a671b38, transparent 53%), radial-gradient(ellipse at 82% 55%, #3b260f5c, transparent 73%), linear-gradient(120deg, #090806, #151006); }
 .hero-art::before { position: absolute; z-index: 0; inset: 0; content: ""; background: radial-gradient(ellipse at 75% 48%, #e4ad4328, transparent 55%); }
-.hero-beast { position: absolute; z-index: 2; top: 15%; right: 6%; width: auto; max-width: 42%; height: 65%; object-fit: cover; object-position: center; opacity: .64; mix-blend-mode: screen; filter: sepia(.55) saturate(1.15) brightness(.9) contrast(1.08) drop-shadow(0 0 16px #e1a83b22); animation: beast-emblem-pulse 7s ease-in-out infinite; }
+.hero-beast { position: absolute; z-index: 2; top: 5%; right: 4%; width: auto; max-width: 48%; height: 90%; object-fit: contain; object-position: center; }
 .hero-art::after { position: absolute; z-index: 2; inset: 0; content: ""; background: url("gamer-beast-claws.svg") center right 2% / auto 94% no-repeat, radial-gradient(2px 2px at 66% 26%, #ffe6a6 0 1px, transparent 2px), radial-gradient(2px 2px at 84% 38%, #e5b753 0 1px, transparent 2px), radial-gradient(2px 2px at 77% 76%, #ffe6a6 0 1px, transparent 2px); opacity: .64; animation: beast-sparks 4s ease-in-out infinite alternate; }
 .hero-glow { z-index: 0; background: #d69a2c2b; }
 .hero-tag { z-index: 3; border-color: #e1bd6b47; background: #0b0906a8; color: #f4dfaa; }
@@ -475,7 +475,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   .hero-content { width: 100%; }
   .hero h1.beast-title { margin-top: 12px; font-size: clamp(32px, 10vw, 40px); }
   .hero-content > p { font-size: 11px; letter-spacing: .1em; }
-  .hero-beast { top: 46%; right: 5%; height: 35%; max-width: 62%; opacity: .58; }
+  .hero-beast { top: 48%; right: 2%; height: 47%; max-width: 82%; }
   .hero-art::after { background: url("gamer-beast-claws.svg") right center / auto 72% no-repeat, radial-gradient(2px 2px at 60% 48%, #ffe6a6 0 1px, transparent 2px), radial-gradient(2px 2px at 82% 70%, #e5b753 0 1px, transparent 2px); opacity: .38; }
 }
 @media (prefers-reduced-motion: reduce) {
