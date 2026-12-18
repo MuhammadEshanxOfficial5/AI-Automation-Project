@@ -41,6 +41,15 @@ const products = [
 
 const CART_STORAGE_KEY = "beast-e5-cart-v1";
 const FAVORITES_STORAGE_KEY = "beast-e5-favorites-v1";
+const checkoutApiBaseUrl = (() => {
+  if (typeof window.BEAST_E5_CHECKOUT_API_BASE_URL === "string") {
+    return window.BEAST_E5_CHECKOUT_API_BASE_URL.replace(/\/$/, "");
+  }
+  if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    return "http://127.0.0.1:3000";
+  }
+  return "";
+})();
 const imageUrl = (photoId, width = 620) =>
   `https://images.unsplash.com/${photoId}?auto=format&fit=max&w=${width}&q=80`;
 const fallbackImageUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
@@ -410,7 +419,7 @@ if (checkoutButton) checkoutButton.addEventListener("click", async () => {
   try {
     let response;
     try {
-      response = await fetch("/api/paypal/orders", {
+      response = await fetch(`${checkoutApiBaseUrl}/api/paypal/orders`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: cart })

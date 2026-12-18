@@ -6,12 +6,14 @@ const { createServer, normalizeCart, PayPalClient } = require("./server");
 
 test("PayPal checkout validates cart products and returns an approval link", async t => {
   let createdItems;
+  let createdOrigin;
   let capturedOrderId;
   const server = createServer({
     siteBaseUrl: "http://localhost:3000",
     paypalClient: {
-      async createOrder(items) {
+      async createOrder(items, returnOrigin) {
         createdItems = items;
+        createdOrigin = returnOrigin;
         return { orderId: "PAYPAL-ORDER-123", approvalUrl: "https://www.sandbox.paypal.com/checkout" };
       },
       async captureOrder(orderId) {
@@ -32,7 +34,7 @@ test("PayPal checkout validates cart products and returns an approval link", asy
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Origin: "http://localhost:3000"
+      Origin: "http://localhost:5500"
     },
     body: JSON.stringify({ items: [{ id: "mouse-viper", quantity: 2, price: 0.01 }] })
   });
@@ -41,6 +43,8 @@ test("PayPal checkout validates cart products and returns an approval link", asy
     orderId: "PAYPAL-ORDER-123",
     approvalUrl: "https://www.sandbox.paypal.com/checkout"
   });
+  assert.equal(orderResponse.headers.get("access-control-allow-origin"), "http://localhost:5500");
+  assert.equal(createdOrigin, "http://localhost:5500");
   assert.deepEqual(createdItems, [{
     id: "mouse-viper",
     name: "Viper X Pro Wireless Gaming Mouse",
@@ -57,9 +61,10 @@ test("PayPal checkout validates cart products and returns an approval link", asy
 
   const captureResponse = await fetch(`${baseUrl}/api/paypal/orders/PAYPAL-ORDER-123/capture`, {
     method: "POST",
-    headers: { Origin: "http://localhost:3000" }
+    headers: { Origin: "http://localhost:5500" }
   });
   assert.equal(captureResponse.status, 200);
+  assert.equal(captureResponse.headers.get("access-control-allow-origin"), "http://localhost:5500");
   assert.deepEqual(await captureResponse.json(), {
     orderId: "PAYPAL-ORDER-123",
     status: "COMPLETED"
@@ -70,7 +75,7 @@ test("PayPal checkout validates cart products and returns an approval link", asy
   assert.equal(sourceResponse.status, 404);
 });
 
-test("checkout API returns JSON when PayPal credentials are missing", async t => {
+test("checkout API handles preflight, rejects other origins, and returns JSON when PayPal credentials are missing", async t => {
   const server = createServer({
     paypalClient: new PayPalClient({})
   });
@@ -79,14 +84,38 @@ test("checkout API returns JSON when PayPal credentials are missing", async t =>
     server.closeAllConnections();
     server.close(resolve);
   }));
-  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/paypal/orders`, {
+  const endpoint = `http://127.0.0.1:${server.address().port}/api/paypal/orders`;
+  const preflight = await fetch(endpoint, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://localhost:5500",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type"
+    }
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:5500");
+  assert.match(preflight.headers.get("access-control-allow-methods"), /POST/);
+
+  const rejectedOrigin = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { Origin: "http://attacker.example", "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ id: "mouse-viper", quantity: 1 }] })
+  });
+  assert.equal(rejectedOrigin.status, 403);
+  assert.deepEqual(await rejectedOrigin.json(), {
+    error: "Cross-origin checkout requests are not allowed."
+  });
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { Origin: "http://localhost:5500", "Content-Type": "application/json" },
     body: JSON.stringify({ items: [{ id: "mouse-viper", quantity: 1 }] })
   });
 
   assert.equal(response.status, 503);
   assert.match(response.headers.get("content-type"), /application\/json/);
+  assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:5500");
   assert.deepEqual(await response.json(), {
     error: "PayPal checkout is not configured on the server."
   });
@@ -124,7 +153,7 @@ test("PayPal REST client creates an itemized order and captures only its signed 
   }, fetchMock);
 
   const items = normalizeCart([{ id: "mouse-viper", quantity: 2 }]);
-  const created = await client.createOrder(items);
+  const created = await client.createOrder(items, "https://checkout.example");
   assert.deepEqual(created, {
     orderId: "TEST-ORDER-123",
     approvalUrl: "https://www.sandbox.paypal.com/checkout"
@@ -133,7 +162,8 @@ test("PayPal REST client creates an itemized order and captures only its signed 
   const orderBody = JSON.parse(orderRequest.options.body);
   assert.equal(orderBody.purchase_units[0].amount.value, "159.98");
   assert.equal(orderBody.purchase_units[0].items[0].unit_amount.value, "79.99");
-  assert.equal(orderBody.application_context.return_url, "https://store.example/checkout-success.html");
+  assert.equal(orderBody.application_context.return_url, "https://checkout.example/checkout-success.html");
+  assert.equal(orderBody.application_context.cancel_url, "https://checkout.example/checkout-cancel.html");
   assert.match(customId, /^[a-f0-9]{32}\.[a-f0-9]{64}$/);
 
   const captured = await client.captureOrder("TEST-ORDER-123");

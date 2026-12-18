@@ -4,13 +4,22 @@ const title = document.querySelector("#checkout-title");
 const message = document.querySelector("#checkout-message");
 const returnLink = document.querySelector("#checkout-return");
 const orderId = new URLSearchParams(window.location.search).get("token");
+const checkoutApiBaseUrl = (() => {
+  if (typeof window.BEAST_E5_CHECKOUT_API_BASE_URL === "string") {
+    return window.BEAST_E5_CHECKOUT_API_BASE_URL.replace(/\/$/, "");
+  }
+  if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    return "http://127.0.0.1:3000";
+  }
+  return "";
+})();
 
 async function confirmPayment() {
   if (!orderId) throw new Error("PayPal did not return an order reference.");
 
   let response;
   try {
-    response = await fetch(`/api/paypal/orders/${encodeURIComponent(orderId)}/capture`, {
+    response = await fetch(`${checkoutApiBaseUrl}/api/paypal/orders/${encodeURIComponent(orderId)}/capture`, {
       method: "POST"
     });
   } catch (error) {

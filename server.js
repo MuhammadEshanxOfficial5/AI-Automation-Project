@@ -74,6 +74,41 @@ function toAmount(cents) {
   return (cents / 100).toFixed(2);
 }
 
+function getAllowedOrigins(siteOrigin, configuredOrigins) {
+  const allowedOrigins = new Set([siteOrigin]);
+  const siteHostname = new URL(siteOrigin).hostname;
+  const localHosts = ["localhost", "127.0.0.1"];
+
+  if (localHosts.includes(siteHostname) && !configuredOrigins) {
+    for (const host of localHosts) {
+      for (const port of [3000, 5500]) {
+        allowedOrigins.add(`http://${host}:${port}`);
+      }
+    }
+  }
+
+  if (configuredOrigins) {
+    for (const candidate of configuredOrigins.split(",")) {
+      const value = candidate.trim();
+      if (!value) continue;
+      let origin;
+      try {
+        origin = new URL(value);
+      } catch {
+        throw new PayPalConfigurationError("CHECKOUT_ALLOWED_ORIGINS must contain comma-separated web origins.");
+      }
+      if ((origin.protocol !== "http:" && origin.protocol !== "https:") ||
+          origin.pathname !== "/" || origin.search || origin.hash ||
+          origin.username || origin.password) {
+        throw new PayPalConfigurationError("CHECKOUT_ALLOWED_ORIGINS must contain comma-separated web origins.");
+      }
+      allowedOrigins.add(origin.origin);
+    }
+  }
+
+  return allowedOrigins;
+}
+
 function createCheckoutSignature(nonce, secret) {
   return crypto.createHmac("sha256", secret).update(nonce).digest("hex");
 }
@@ -177,8 +212,9 @@ class PayPalClient {
     return result;
   }
 
-  async createOrder(items) {
+  async createOrder(items, returnOrigin) {
     const config = this.getConfig();
+    const checkoutOrigin = returnOrigin || config.siteBaseUrl;
     const totalCents = items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
     const amount = toAmount(totalCents);
     const currency = { currency_code: "USD" };
@@ -205,8 +241,8 @@ class PayPalClient {
         application_context: {
           brand_name: "Beast-E5 Technologies",
           user_action: "PAY_NOW",
-          return_url: `${config.siteBaseUrl}/checkout-success.html`,
-          cancel_url: `${config.siteBaseUrl}/checkout-cancel.html`
+          return_url: `${checkoutOrigin}/checkout-success.html`,
+          cancel_url: `${checkoutOrigin}/checkout-cancel.html`
         }
       })
     });
@@ -269,37 +305,56 @@ async function readJsonBody(request) {
   }
 }
 
-function assertSameOrigin(request, siteBaseUrl) {
+function configureCors(request, response, allowedOrigins) {
   const origin = request.headers.origin;
-  if (!origin) return;
+  if (!origin) return null;
+  let requestOrigin;
   try {
-    if (new URL(origin).origin !== new URL(siteBaseUrl).origin) {
-      throw new HttpError(403, "Cross-origin checkout requests are not allowed.");
-    }
+    requestOrigin = new URL(origin).origin;
+    if (requestOrigin !== origin) throw new Error("Origin is not serialized.");
   } catch (error) {
-    if (error instanceof HttpError) throw error;
     throw new HttpError(403, "Checkout request origin is invalid.");
   }
+  if (!allowedOrigins.has(requestOrigin)) {
+    throw new HttpError(403, "Cross-origin checkout requests are not allowed.");
+  }
+
+  response.setHeader("Access-Control-Allow-Origin", requestOrigin);
+  response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  response.setHeader("Access-Control-Max-Age", "600");
+  response.setHeader("Vary", "Origin");
+  return requestOrigin;
 }
 
 function createServer({ paypalClient = new PayPalClient(), siteBaseUrl } = {}) {
   const port = Number(process.env.PORT || 3000);
   const siteUrl = new URL(siteBaseUrl || process.env.SITE_BASE_URL || `http://localhost:${port}`);
+  const allowedOrigins = getAllowedOrigins(siteUrl.origin, process.env.CHECKOUT_ALLOWED_ORIGINS);
 
   return http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
     const captureMatch = url.pathname.match(/^\/api\/paypal\/orders\/([A-Z0-9-]+)\/capture$/i);
 
     try {
-      if (url.pathname === "/api/paypal/orders") {
+      const isCreateOrder = url.pathname === "/api/paypal/orders";
+      let requestOrigin = null;
+      if (isCreateOrder || captureMatch) {
+        requestOrigin = configureCors(request, response, allowedOrigins);
+        if (request.method === "OPTIONS") {
+          response.writeHead(204);
+          return response.end();
+        }
+      }
+
+      if (isCreateOrder) {
         if (request.method !== "POST") {
           response.setHeader("Allow", "POST");
           return sendJson(response, 405, { error: "Method not allowed." });
         }
-        assertSameOrigin(request, siteUrl);
         const body = await readJsonBody(request);
         const items = normalizeCart(body && body.items);
-        const order = await paypalClient.createOrder(items);
+        const order = await paypalClient.createOrder(items, requestOrigin || siteUrl.origin);
         return sendJson(response, 201, order);
       }
 
@@ -308,7 +363,6 @@ function createServer({ paypalClient = new PayPalClient(), siteBaseUrl } = {}) {
           response.setHeader("Allow", "POST");
           return sendJson(response, 405, { error: "Method not allowed." });
         }
-        assertSameOrigin(request, siteUrl);
         const order = await paypalClient.captureOrder(captureMatch[1]);
         return sendJson(response, 200, order);
       }
