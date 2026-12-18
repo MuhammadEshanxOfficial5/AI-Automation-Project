@@ -94,18 +94,22 @@ function persist(key, value) {
 }
 
 function renderCategories() {
-  elements.categoryGrid.innerHTML = categories.map(category => {
-    const count = products.filter(product => product.category === category.name).length;
-    return `<button class="category-card" type="button" data-category="${category.name}" aria-label="Browse ${category.name}">
-      <img class="category-photo" src="${imageUrl(category.image, 420)}" alt="" loading="lazy" decoding="async">
-      <span class="category-icon" aria-hidden="true">${category.icon}</span>
-      <strong>${category.name}</strong><span>${count} ${count === 1 ? "product" : "products"} <span aria-hidden="true">→</span></span>
-    </button>`;
-  }).join("");
+  if (elements.categoryGrid) {
+    elements.categoryGrid.innerHTML = categories.map(category => {
+      const count = products.filter(product => product.category === category.name).length;
+      return `<a class="category-card" href="shop.html?category=${encodeURIComponent(category.name)}" aria-label="Browse ${category.name}">
+        <img class="category-photo" src="${imageUrl(category.image, 420)}" alt="" loading="lazy" decoding="async">
+        <span class="category-icon" aria-hidden="true">${category.icon}</span>
+        <strong>${category.name}</strong><span>${count} ${count === 1 ? "product" : "products"} <span aria-hidden="true">→</span></span>
+      </a>`;
+    }).join("");
+  }
 
-  elements.categoryFilter.insertAdjacentHTML("beforeend", categories.map(category =>
-    `<option value="${category.name}">${category.name}</option>`
-  ).join(""));
+  if (elements.categoryFilter) {
+    elements.categoryFilter.insertAdjacentHTML("beforeend", categories.map(category =>
+      `<option value="${category.name}">${category.name}</option>`
+    ).join(""));
+  }
 }
 
 function productCard(product) {
@@ -135,13 +139,14 @@ function renderProducts() {
   const bestsellers = products.filter(product => product.bestseller).slice(0, 4);
   const deals = products.filter(product => (product.originalPrice - product.price) / product.originalPrice >= 0.2).slice(0, 4);
   const newArrivals = products.filter(product => product.isNew).slice(0, 4);
-  elements.bestsellerGrid.innerHTML = bestsellers.map(productCard).join("");
-  elements.dealsGrid.innerHTML = deals.map(productCard).join("");
-  elements.newArrivalsGrid.innerHTML = newArrivals.map(productCard).join("");
+  if (elements.bestsellerGrid) elements.bestsellerGrid.innerHTML = bestsellers.map(productCard).join("");
+  if (elements.dealsGrid) elements.dealsGrid.innerHTML = deals.map(productCard).join("");
+  if (elements.newArrivalsGrid) elements.newArrivalsGrid.innerHTML = newArrivals.map(productCard).join("");
+  if (!elements.productGrid) return;
 
-  const query = elements.search.value.trim().toLocaleLowerCase();
-  const selectedCategory = elements.categoryFilter.value;
-  const priceRange = elements.priceFilter.value;
+  const query = (elements.search ? elements.search.value : "").trim().toLocaleLowerCase();
+  const selectedCategory = elements.categoryFilter ? elements.categoryFilter.value : "all";
+  const priceRange = elements.priceFilter ? elements.priceFilter.value : "all";
   let visibleProducts = products.filter(product => {
     const matchesText = !query ||
       product.name.toLocaleLowerCase().includes(query) ||
@@ -154,7 +159,7 @@ function renderProducts() {
     return matchesText && matchesCategory && matchesPrice;
   });
 
-  switch (elements.sortFilter.value) {
+  switch (elements.sortFilter ? elements.sortFilter.value : "featured") {
     case "price-low":
       visibleProducts.sort((a, b) => a.price - b.price);
       break;
@@ -172,13 +177,14 @@ function renderProducts() {
   }
 
   elements.productGrid.innerHTML = visibleProducts.map(productCard).join("");
-  elements.catalogCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? "item" : "items"}`;
-  elements.emptyState.hidden = visibleProducts.length > 0;
+  if (elements.catalogCount) elements.catalogCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? "item" : "items"}`;
+  if (elements.emptyState) elements.emptyState.hidden = visibleProducts.length > 0;
   elements.productGrid.hidden = visibleProducts.length === 0;
-  elements.searchStatus.textContent = query ? `Showing results for “${elements.search.value.trim()}”` : "";
+  if (elements.searchStatus) elements.searchStatus.textContent = query ? `Showing results for “${elements.search.value.trim()}”` : "";
 }
 
 function showToast(message) {
+  if (!elements.toast) return;
   elements.toast.textContent = message;
   elements.toast.classList.add("is-visible");
   window.clearTimeout(toastTimeout);
@@ -193,11 +199,14 @@ function updateCart() {
     const product = products.find(entry => entry.id === item.id);
     return total + product.price * item.quantity;
   }, 0);
-  document.querySelector("#cart-count").textContent = totalItems > 99 ? "99+" : String(totalItems);
-  document.querySelector("#drawer-count").textContent = `(${totalItems})`;
-  document.querySelector("#cart-subtotal").textContent = `$${totalPrice.toFixed(2)}`;
+  const cartCount = document.querySelector("#cart-count");
+  const drawerCount = document.querySelector("#drawer-count");
+  const subtotal = document.querySelector("#cart-subtotal");
+  if (cartCount) cartCount.textContent = totalItems > 99 ? "99+" : String(totalItems);
+  if (drawerCount) drawerCount.textContent = `(${totalItems})`;
+  if (subtotal) subtotal.textContent = `$${totalPrice.toFixed(2)}`;
 
-  elements.cartItems.innerHTML = cart.map(item => {
+  if (elements.cartItems) elements.cartItems.innerHTML = cart.map(item => {
     const product = products.find(entry => entry.id === item.id);
     return `<article class="cart-item">
       <img src="${imageUrl(product.image, 180)}" alt="${product.name}" loading="lazy" decoding="async">
@@ -211,15 +220,17 @@ function updateCart() {
       <div class="cart-item-side"><strong>$${(product.price * item.quantity).toFixed(2)}</strong><button class="remove-item" type="button" data-action="remove" data-id="${product.id}">Remove</button></div>
     </article>`;
   }).join("");
-  elements.cartEmpty.classList.toggle("is-visible", cart.length === 0);
-  elements.cartFooter.classList.toggle("is-hidden", cart.length === 0);
-  elements.cartItems.hidden = cart.length === 0;
+  if (elements.cartEmpty) elements.cartEmpty.classList.toggle("is-visible", cart.length === 0);
+  if (elements.cartFooter) elements.cartFooter.classList.toggle("is-hidden", cart.length === 0);
+  if (elements.cartItems) elements.cartItems.hidden = cart.length === 0;
 
   const amountUntilFreeShipping = Math.max(0, 150 - totalPrice);
-  document.querySelector("#shipping-message").innerHTML = amountUntilFreeShipping === 0
+  const shippingMessage = document.querySelector("#shipping-message");
+  const shippingProgress = document.querySelector("#shipping-progress-bar");
+  if (shippingMessage) shippingMessage.innerHTML = amountUntilFreeShipping === 0
     ? "<strong>You've unlocked free shipping!</strong>"
     : `You're <strong>$${amountUntilFreeShipping.toFixed(2)}</strong> away from free shipping`;
-  document.querySelector("#shipping-progress-bar").style.width = `${Math.min(100, (totalPrice / 150) * 100)}%`;
+  if (shippingProgress) shippingProgress.style.width = `${Math.min(100, (totalPrice / 150) * 100)}%`;
 }
 
 function addToCart(productId, openDrawer = false) {
@@ -237,14 +248,16 @@ function addToCart(productId, openDrawer = false) {
 }
 
 function openCart() {
+  if (!elements.cartDrawer || !elements.drawerBackdrop) return;
   elements.cartDrawer.classList.add("is-open");
   elements.drawerBackdrop.classList.add("is-open");
   elements.cartDrawer.setAttribute("aria-hidden", "false");
   document.body.classList.add("has-open-drawer");
-  document.querySelector("#close-cart").focus();
+  document.querySelector("#close-cart")?.focus();
 }
 
 function closeCart() {
+  if (!elements.cartDrawer || !elements.drawerBackdrop) return;
   elements.cartDrawer.classList.remove("is-open");
   elements.drawerBackdrop.classList.remove("is-open");
   elements.cartDrawer.setAttribute("aria-hidden", "true");
@@ -252,10 +265,10 @@ function closeCart() {
 }
 
 function clearFilters() {
-  elements.search.value = "";
-  elements.categoryFilter.value = "all";
-  elements.priceFilter.value = "all";
-  elements.sortFilter.value = "featured";
+  if (elements.search) elements.search.value = "";
+  if (elements.categoryFilter) elements.categoryFilter.value = "all";
+  if (elements.priceFilter) elements.priceFilter.value = "all";
+  if (elements.sortFilter) elements.sortFilter.value = "featured";
   renderProducts();
 }
 
@@ -298,6 +311,7 @@ function setAccountMode(mode) {
 }
 
 function startCountdown() {
+  if (!document.querySelector("#timer-hours")) return;
   let remaining = 8 * 60 * 60 + 42 * 60 + 18;
   window.setInterval(() => {
     remaining = remaining > 0 ? remaining - 1 : 8 * 60 * 60 + 42 * 60 + 18;
@@ -315,41 +329,50 @@ document.addEventListener("error", event => {
 }, true);
 
 renderCategories();
+const params = new URLSearchParams(window.location.search);
+if (elements.search) elements.search.value = params.get("q") || "";
+if (elements.categoryFilter && params.has("category")) {
+  elements.categoryFilter.value = params.get("category");
+}
 renderProducts();
 updateCart();
 startCountdown();
-document.querySelector("#current-year").textContent = String(new Date().getFullYear());
+const currentYear = document.querySelector("#current-year");
+if (currentYear) currentYear.textContent = String(new Date().getFullYear());
 
-document.querySelector("#search-form").addEventListener("submit", event => {
+const searchForm = document.querySelector("#search-form");
+if (searchForm) searchForm.addEventListener("submit", event => {
   event.preventDefault();
-  renderProducts();
-  document.querySelector("#products").scrollIntoView({ behavior: "smooth" });
+  const query = elements.search ? elements.search.value.trim() : "";
+  window.location.href = `shop.html${query ? `?q=${encodeURIComponent(query)}` : ""}`;
 });
-elements.search.addEventListener("input", renderProducts);
-elements.categoryFilter.addEventListener("change", renderProducts);
-elements.priceFilter.addEventListener("change", renderProducts);
-elements.sortFilter.addEventListener("change", renderProducts);
-elements.productGrid.addEventListener("click", handleProductAction);
-elements.bestsellerGrid.addEventListener("click", handleProductAction);
-elements.dealsGrid.addEventListener("click", handleProductAction);
-elements.newArrivalsGrid.addEventListener("click", handleProductAction);
-elements.categoryGrid.addEventListener("click", event => {
-  const categoryCard = event.target.closest("[data-category]");
-  if (!categoryCard) return;
-  elements.categoryFilter.value = categoryCard.dataset.category;
-  renderProducts();
-  document.querySelector("#products").scrollIntoView({ behavior: "smooth" });
+if (elements.search) elements.search.addEventListener("input", renderProducts);
+if (elements.categoryFilter) elements.categoryFilter.addEventListener("change", renderProducts);
+if (elements.priceFilter) elements.priceFilter.addEventListener("change", renderProducts);
+if (elements.sortFilter) elements.sortFilter.addEventListener("change", renderProducts);
+[elements.productGrid, elements.bestsellerGrid, elements.dealsGrid, elements.newArrivalsGrid]
+  .filter(Boolean)
+  .forEach(grid => grid.addEventListener("click", handleProductAction));
+if (elements.categoryGrid) elements.categoryGrid.addEventListener("click", event => {
+  if (event.target.closest("[data-category]")) {
+    window.location.href = `shop.html?category=${encodeURIComponent(event.target.closest("[data-category]").dataset.category)}`;
+  }
 });
-document.querySelector("#clear-filters").addEventListener("click", clearFilters);
-document.querySelector("#empty-clear").addEventListener("click", clearFilters);
-document.querySelector("#cart-trigger").addEventListener("click", openCart);
-document.querySelector("#close-cart").addEventListener("click", closeCart);
-document.querySelector("#continue-shopping").addEventListener("click", () => {
+["#clear-filters", "#empty-clear"].forEach(selector => {
+  const button = document.querySelector(selector);
+  if (button) button.addEventListener("click", clearFilters);
+});
+const cartTrigger = document.querySelector("#cart-trigger");
+const closeCartButton = document.querySelector("#close-cart");
+const continueShopping = document.querySelector("#continue-shopping");
+if (cartTrigger) cartTrigger.addEventListener("click", openCart);
+if (closeCartButton) closeCartButton.addEventListener("click", closeCart);
+if (continueShopping) continueShopping.addEventListener("click", () => {
   closeCart();
-  document.querySelector("#products").scrollIntoView({ behavior: "smooth" });
+  window.location.href = "shop.html";
 });
-elements.drawerBackdrop.addEventListener("click", closeCart);
-elements.cartItems.addEventListener("click", handleCartAction);
+if (elements.drawerBackdrop) elements.drawerBackdrop.addEventListener("click", closeCart);
+if (elements.cartItems) elements.cartItems.addEventListener("click", handleCartAction);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeCart();
 });
@@ -358,49 +381,47 @@ document.querySelectorAll(".account-trigger").forEach(button => button.addEventL
   setAccountMode("signin");
   document.querySelector("#account-dialog").showModal();
 }));
-document.querySelector("#signup-trigger").addEventListener("click", () => {
+const signupTrigger = document.querySelector("#signup-trigger");
+if (signupTrigger) signupTrigger.addEventListener("click", () => {
   setAccountMode("signup");
   document.querySelector("#account-dialog").showModal();
 });
-document.querySelector("#close-account").addEventListener("click", () => document.querySelector("#account-dialog").close());
-document.querySelector("#account-switch").addEventListener("click", event => {
+const closeAccount = document.querySelector("#close-account");
+const accountSwitch = document.querySelector("#account-switch");
+if (closeAccount) closeAccount.addEventListener("click", () => document.querySelector("#account-dialog").close());
+if (accountSwitch) accountSwitch.addEventListener("click", event => {
   if (event.target.tagName !== "BUTTON") return;
   const isSignup = document.querySelector("#account-title").textContent !== "Sign in";
   setAccountMode(isSignup ? "signin" : "signup");
 });
-document.querySelector("#account-form").addEventListener("submit", event => {
+const accountForm = document.querySelector("#account-form");
+if (accountForm) accountForm.addEventListener("submit", event => {
   event.preventDefault();
   const isSignup = document.querySelector("#account-title").textContent !== "Sign in";
   document.querySelector("#account-message").textContent = isSignup
     ? "Account preview created. Checkout and sign-in are demo-only."
     : "Welcome back! Sign-in is a storefront demo.";
 });
-document.querySelector("#checkout-button").addEventListener("click", () => {
+const checkoutButton = document.querySelector("#checkout-button");
+if (checkoutButton) checkoutButton.addEventListener("click", () => {
   if (cart.length === 0) return;
   showToast("Checkout demo: your cart is ready. Connect a payment provider to accept orders.");
 });
-document.querySelector("#newsletter-form").addEventListener("submit", event => {
+const newsletterForm = document.querySelector("#newsletter-form");
+if (newsletterForm) newsletterForm.addEventListener("submit", event => {
   event.preventDefault();
   document.querySelector("#newsletter-message").textContent = "You're on the list. Watch your inbox for the next drop!";
   event.currentTarget.reset();
 });
-document.querySelector("#mobile-menu-toggle").addEventListener("click", event => {
+const mobileMenuToggle = document.querySelector("#mobile-menu-toggle");
+const mainNav = document.querySelector("#main-nav");
+if (mobileMenuToggle && mainNav) mobileMenuToggle.addEventListener("click", event => {
   const button = event.currentTarget;
-  const nav = document.querySelector("#main-nav");
-  const isOpen = nav.classList.toggle("is-open");
+  const isOpen = mainNav.classList.toggle("is-open");
   button.setAttribute("aria-expanded", String(isOpen));
   button.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
 });
-document.querySelector("#main-nav").addEventListener("click", event => {
-  const category = event.target.closest("[data-nav-category]");
-  if (category) {
-    elements.categoryFilter.value = category.dataset.navCategory;
-    renderProducts();
-  }
-  document.querySelector("#main-nav").classList.remove("is-open");
-  document.querySelector("#mobile-menu-toggle").setAttribute("aria-expanded", "false");
+if (mainNav) mainNav.addEventListener("click", () => {
+  mainNav.classList.remove("is-open");
+  if (mobileMenuToggle) mobileMenuToggle.setAttribute("aria-expanded", "false");
 });
-document.querySelectorAll("[data-nav-category]").forEach(link => link.addEventListener("click", () => {
-  elements.categoryFilter.value = link.dataset.navCategory;
-  renderProducts();
-}));
