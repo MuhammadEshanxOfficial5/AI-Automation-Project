@@ -399,16 +399,42 @@ if (accountForm) accountForm.addEventListener("submit", event => {
   event.preventDefault();
   const isSignup = document.querySelector("#account-title").textContent !== "Sign in";
   document.querySelector("#account-message").textContent = isSignup
-    ? "Account preview created. Checkout and sign-in are demo-only."
+    ? "Account preview created. Sign-in remains demo-only."
     : "Welcome back! Sign-in is a storefront demo.";
 });
 const checkoutButton = document.querySelector("#checkout-button");
-if (checkoutButton) checkoutButton.addEventListener("click", () => {
+if (checkoutButton) checkoutButton.addEventListener("click", async () => {
   if (cart.length === 0) return;
-  cart = [];
-  updateCart();
-  closeCart();
-  showToast("Demo order confirmed. No payment was charged.");
+  checkoutButton.disabled = true;
+  checkoutButton.textContent = "Connecting to PayPal...";
+  try {
+    let response;
+    try {
+      response = await fetch("/api/paypal/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart })
+      });
+    } catch (error) {
+      throw new Error("Checkout service is unavailable. Start the storefront server and try again.");
+    }
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      throw new Error("Checkout service returned an invalid response. Please try again.");
+    }
+    if (!response.ok) throw new Error(result.error || "PayPal checkout could not be started.");
+    if (typeof result.approvalUrl !== "string" || !result.approvalUrl.startsWith("https://")) {
+      throw new Error("PayPal did not provide a valid approval link.");
+    }
+    window.location.assign(result.approvalUrl);
+  } catch (error) {
+    console.error("Could not start PayPal checkout.", error);
+    showToast(error.message);
+    checkoutButton.disabled = false;
+    checkoutButton.innerHTML = "Continue to checkout <span>→</span>";
+  }
 });
 const newsletterForm = document.querySelector("#newsletter-form");
 if (newsletterForm) newsletterForm.addEventListener("submit", event => {

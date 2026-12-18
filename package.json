@@ -1,0 +1,13 @@
+{
+  "name": "beast-e5-storefront",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Beast-E5 Technologies storefront with PayPal Checkout",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080806">
+  <meta name="robots" content="noindex">
+  <title>Confirming Payment | Beast-E5 Technologies</title>
+  <link rel="icon" type="image/svg+xml" href="gamer-beast-e5-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-main container">
+      <a class="brand" href="index.html" aria-label="Beast-E5 Technologies home">
+        <img class="brand-logo" src="gamer-beast-e5-logo.svg" alt="">
+        <span class="brand-title">Beast-E5<small>Technologies</small></span>
+      </a>
+    </div>
+  </header>
+  <main class="checkout-page container">
+    <section class="checkout-result" aria-labelledby="checkout-title">
+      <span class="section-kicker">PAYPAL CHECKOUT</span>
+      <h1 id="checkout-title">Confirming your payment</h1>
+      <p id="checkout-message" aria-live="polite">Please wait while we confirm your PayPal payment.</p>
+      <a class="button button-primary" id="checkout-return" href="shop.html" hidden>Continue shopping <span>→</span></a>
+    </section>
+  </main>
+  <script src="paypal-checkout.js"></script>
+</body>
+</html>

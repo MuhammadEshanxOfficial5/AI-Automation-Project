@@ -1,0 +1,120 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { createServer, normalizeCart, PayPalClient } = require("./server");
+
+test("PayPal checkout validates cart products and returns an approval link", async t => {
+  let createdItems;
+  let capturedOrderId;
+  const server = createServer({
+    siteBaseUrl: "http://localhost:3000",
+    paypalClient: {
+      async createOrder(items) {
+        createdItems = items;
+        return { orderId: "PAYPAL-ORDER-123", approvalUrl: "https://www.sandbox.paypal.com/checkout" };
+      },
+      async captureOrder(orderId) {
+        capturedOrderId = orderId;
+        return { orderId, status: "COMPLETED" };
+      }
+    }
+  });
+
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => {
+    server.closeAllConnections();
+    server.close(resolve);
+  }));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const orderResponse = await fetch(`${baseUrl}/api/paypal/orders`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "http://localhost:3000"
+    },
+    body: JSON.stringify({ items: [{ id: "mouse-viper", quantity: 2, price: 0.01 }] })
+  });
+  assert.equal(orderResponse.status, 201);
+  assert.deepEqual(await orderResponse.json(), {
+    orderId: "PAYPAL-ORDER-123",
+    approvalUrl: "https://www.sandbox.paypal.com/checkout"
+  });
+  assert.deepEqual(createdItems, [{
+    id: "mouse-viper",
+    name: "Viper X Pro Wireless Gaming Mouse",
+    quantity: 2,
+    unitCents: 7999
+  }]);
+
+  const invalidCartResponse = await fetch(`${baseUrl}/api/paypal/orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ id: "unknown-product", quantity: 1 }] })
+  });
+  assert.equal(invalidCartResponse.status, 400);
+
+  const captureResponse = await fetch(`${baseUrl}/api/paypal/orders/PAYPAL-ORDER-123/capture`, {
+    method: "POST",
+    headers: { Origin: "http://localhost:3000" }
+  });
+  assert.equal(captureResponse.status, 200);
+  assert.deepEqual(await captureResponse.json(), {
+    orderId: "PAYPAL-ORDER-123",
+    status: "COMPLETED"
+  });
+  assert.equal(capturedOrderId, "PAYPAL-ORDER-123");
+
+  const sourceResponse = await fetch(`${baseUrl}/server.js`);
+  assert.equal(sourceResponse.status, 404);
+});
+
+test("PayPal REST client creates an itemized order and captures only its signed order", async () => {
+  const requests = [];
+  let customId;
+  const fetchMock = async (url, options = {}) => {
+    requests.push({ url, options });
+    if (url.endsWith("/v1/oauth2/token")) {
+      return Response.json({ access_token: "sandbox-token", expires_in: 3600 });
+    }
+    if (url.endsWith("/v2/checkout/orders") && options.method === "POST") {
+      const body = JSON.parse(options.body);
+      customId = body.purchase_units[0].custom_id;
+      return Response.json({
+        id: "TEST-ORDER-123",
+        links: [{ rel: "approve", href: "https://www.sandbox.paypal.com/checkout" }]
+      });
+    }
+    if (url.endsWith("/v2/checkout/orders/TEST-ORDER-123") && options.method === "GET") {
+      return Response.json({ status: "APPROVED", purchase_units: [{ custom_id: customId }] });
+    }
+    if (url.endsWith("/v2/checkout/orders/TEST-ORDER-123/capture") && options.method === "POST") {
+      return Response.json({ status: "COMPLETED" });
+    }
+    throw new Error(`Unexpected PayPal request: ${url}`);
+  };
+  const client = new PayPalClient({
+    PAYPAL_CLIENT_ID: "sandbox-client-id",
+    PAYPAL_CLIENT_SECRET: "sandbox-secret",
+    PAYPAL_ENV: "sandbox",
+    SITE_BASE_URL: "https://store.example"
+  }, fetchMock);
+
+  const items = normalizeCart([{ id: "mouse-viper", quantity: 2 }]);
+  const created = await client.createOrder(items);
+  assert.deepEqual(created, {
+    orderId: "TEST-ORDER-123",
+    approvalUrl: "https://www.sandbox.paypal.com/checkout"
+  });
+  const orderRequest = requests.find(request => request.url.endsWith("/v2/checkout/orders"));
+  const orderBody = JSON.parse(orderRequest.options.body);
+  assert.equal(orderBody.purchase_units[0].amount.value, "159.98");
+  assert.equal(orderBody.purchase_units[0].items[0].unit_amount.value, "79.99");
+  assert.equal(orderBody.application_context.return_url, "https://store.example/checkout-success.html");
+  assert.match(customId, /^[a-f0-9]{32}\.[a-f0-9]{64}$/);
+
+  const captured = await client.captureOrder("TEST-ORDER-123");
+  assert.deepEqual(captured, { orderId: "TEST-ORDER-123", status: "COMPLETED" });
+  assert.equal(requests.filter(request => request.url.endsWith("/v1/oauth2/token")).length, 1);
+});

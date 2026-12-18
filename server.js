@@ -1,0 +1,356 @@
+"use strict";
+
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+
+const ROOT = __dirname;
+const MAX_BODY_BYTES = 16 * 1024;
+const PRODUCTS = new Map([
+  ["mouse-viper", { name: "Viper X Pro Wireless Gaming Mouse", cents: 7999 }],
+  ["keyboard-apex", { name: "Apex 75 RGB Mechanical Keyboard", cents: 12999 }],
+  ["headset-sonic", { name: "Sonic Pro 7.1 Surround Headset", cents: 8999 }],
+  ["pad-control", { name: "Control XL Extended RGB Mouse Pad", cents: 3499 }],
+  ["gpu-rtx", { name: "GeForce RTX 4070 SUPER 12GB", cents: 62999 }],
+  ["ssd-nvme", { name: "Falcon 2TB NVMe Gen4 SSD", cents: 13999 }],
+  ["hdd-iron", { name: "IronWolf 4TB Performance HDD", cents: 10499 }],
+  ["case-phantom", { name: "Phantom Airflow ATX Mid-Tower Case", cents: 11999 }],
+  ["ram-venom", { name: "Venom RGB DDR5 32GB 6000MHz", cents: 10999 }],
+  ["cpu-ryzen", { name: "Ryzen 7 7800X3D Desktop Processor", cents: 38999 }],
+  ["board-strike", { name: "Strike X670E WiFi Gaming Motherboard", cents: 27999 }],
+  ["psu-titan", { name: "Titan 850W 80+ Gold Fully Modular PSU", cents: 12999 }],
+  ["cooler-frost", { name: "FrostFlow 360 ARGB Liquid CPU Cooler", cents: 15999 }],
+  ["monitor-pulse", { name: "Pulse 27-inch QHD 165Hz Gaming Monitor", cents: 29999 }],
+  ["accessory-stream", { name: "StreamDeck Mini Creator Control Pad", cents: 6999 }],
+  ["mouse-phantom", { name: "Phantom Featherlight 58g Gaming Mouse", cents: 5499 }],
+  ["keyboard-tkl", { name: "Nova TKL Hot-Swap Mechanical Keyboard", cents: 9999 }],
+  ["headset-wireless", { name: "Atmos Wireless Gaming Headset", cents: 14999 }]
+]);
+const PUBLIC_FILES = new Set([
+  "index.html", "shop.html", "deals.html", "new-arrivals.html", "about.html", "support.html",
+  "checkout-success.html", "checkout-cancel.html", "style.css", "script.js", "paypal-checkout.js",
+  "gamer-beast-claws.svg", "gamer-beast-e5-logo.svg", "gamer-beast-mark.svg", "gaming-pc.png"
+]);
+const CONTENT_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml"
+};
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+class PayPalConfigurationError extends Error {}
+
+class PayPalApiError extends Error {}
+
+function normalizeCart(items) {
+  if (!Array.isArray(items) || items.length === 0 || items.length > PRODUCTS.size) {
+    throw new HttpError(400, "Your cart is empty or invalid.");
+  }
+
+  const seen = new Set();
+  return items.map(item => {
+    if (!item || typeof item.id !== "string" || !Number.isInteger(item.quantity) ||
+        item.quantity < 1 || item.quantity > 10 || seen.has(item.id)) {
+      throw new HttpError(400, "Your cart contains an invalid item or quantity.");
+    }
+
+    const product = PRODUCTS.get(item.id);
+    if (!product) throw new HttpError(400, "Your cart contains an unavailable product.");
+    seen.add(item.id);
+    return { id: item.id, name: product.name, quantity: item.quantity, unitCents: product.cents };
+  });
+}
+
+function toAmount(cents) {
+  return (cents / 100).toFixed(2);
+}
+
+function createCheckoutSignature(nonce, secret) {
+  return crypto.createHmac("sha256", secret).update(nonce).digest("hex");
+}
+
+function createCustomId(secret) {
+  const nonce = crypto.randomBytes(16).toString("hex");
+  return `${nonce}.${createCheckoutSignature(nonce, secret)}`;
+}
+
+function verifyCustomId(value, secret) {
+  if (typeof value !== "string") return false;
+  const [nonce, signature, ...extra] = value.split(".");
+  if (extra.length || !/^[a-f0-9]{32}$/.test(nonce || "") || !/^[a-f0-9]{64}$/.test(signature || "")) {
+    return false;
+  }
+
+  const expected = Buffer.from(createCheckoutSignature(nonce, secret), "hex");
+  const received = Buffer.from(signature, "hex");
+  return crypto.timingSafeEqual(expected, received);
+}
+
+class PayPalClient {
+  constructor(env = process.env, fetchImpl = globalThis.fetch) {
+    this.env = env;
+    this.fetch = fetchImpl;
+    this.cachedToken = null;
+    this.tokenExpiresAt = 0;
+  }
+
+  getConfig() {
+    const clientId = this.env.PAYPAL_CLIENT_ID;
+    const clientSecret = this.env.PAYPAL_CLIENT_SECRET;
+    const environment = this.env.PAYPAL_ENV || "sandbox";
+    if (!clientId || !clientSecret) {
+      throw new PayPalConfigurationError("PayPal client credentials are missing.");
+    }
+    if (environment !== "sandbox" && environment !== "live") {
+      throw new PayPalConfigurationError("PAYPAL_ENV must be sandbox or live.");
+    }
+
+    let siteUrl;
+    try {
+      siteUrl = new URL(this.env.SITE_BASE_URL || `http://localhost:${this.env.PORT || 3000}`);
+    } catch {
+      throw new PayPalConfigurationError("SITE_BASE_URL must be a valid absolute URL.");
+    }
+    if (environment === "live" && siteUrl.protocol !== "https:") {
+      throw new PayPalConfigurationError("Live PayPal checkout requires an HTTPS SITE_BASE_URL.");
+    }
+
+    return {
+      clientId,
+      clientSecret,
+      apiBaseUrl: environment === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com",
+      siteBaseUrl: siteUrl.origin
+    };
+  }
+
+  async getAccessToken(config) {
+    if (this.cachedToken && Date.now() < this.tokenExpiresAt - 60_000) return this.cachedToken;
+
+    const response = await this.fetch(`${config.apiBaseUrl}/v1/oauth2/token`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: "grant_type=client_credentials"
+    });
+    const result = await this.readJson(response);
+    if (!response.ok || typeof result.access_token !== "string") {
+      throw new PayPalApiError("PayPal authentication failed.");
+    }
+
+    this.cachedToken = result.access_token;
+    this.tokenExpiresAt = Date.now() + Number(result.expires_in || 0) * 1000;
+    return this.cachedToken;
+  }
+
+  async readJson(response) {
+    const text = await response.text();
+    try {
+      return text ? JSON.parse(text) : {};
+    } catch {
+      throw new PayPalApiError("PayPal returned an invalid response.");
+    }
+  }
+
+  async request(config, urlPath, options = {}) {
+    const accessToken = await this.getAccessToken(config);
+    const response = await this.fetch(`${config.apiBaseUrl}${urlPath}`, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+    const result = await this.readJson(response);
+    if (!response.ok) throw new PayPalApiError(`PayPal request failed with status ${response.status}.`);
+    return result;
+  }
+
+  async createOrder(items) {
+    const config = this.getConfig();
+    const totalCents = items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
+    const amount = toAmount(totalCents);
+    const currency = { currency_code: "USD" };
+    const order = await this.request(config, "/v2/checkout/orders", {
+      method: "POST",
+      headers: { "PayPal-Request-Id": crypto.randomUUID() },
+      body: JSON.stringify({
+        intent: "CAPTURE",
+        purchase_units: [{
+          reference_id: "beast-e5-cart",
+          custom_id: createCustomId(config.clientSecret),
+          items: items.map(item => ({
+            name: item.name,
+            quantity: String(item.quantity),
+            category: "PHYSICAL_GOODS",
+            unit_amount: { ...currency, value: toAmount(item.unitCents) }
+          })),
+          amount: {
+            ...currency,
+            value: amount,
+            breakdown: { item_total: { ...currency, value: amount } }
+          }
+        }],
+        application_context: {
+          brand_name: "Beast-E5 Technologies",
+          user_action: "PAY_NOW",
+          return_url: `${config.siteBaseUrl}/checkout-success.html`,
+          cancel_url: `${config.siteBaseUrl}/checkout-cancel.html`
+        }
+      })
+    });
+    const approvalUrl = order.links?.find(link => link.rel === "approve" || link.rel === "payer-action")?.href;
+    if (!order.id || !approvalUrl || !approvalUrl.startsWith("https://")) {
+      throw new PayPalApiError("PayPal did not return a valid approval URL.");
+    }
+    return { orderId: order.id, approvalUrl };
+  }
+
+  async captureOrder(orderId) {
+    const config = this.getConfig();
+    const order = await this.request(config, `/v2/checkout/orders/${encodeURIComponent(orderId)}`, { method: "GET" });
+    const customId = order.purchase_units?.[0]?.custom_id;
+    if (!verifyCustomId(customId, config.clientSecret)) {
+      throw new HttpError(403, "This PayPal order was not created by this store.");
+    }
+    if (order.status === "COMPLETED") return { orderId, status: "COMPLETED" };
+    if (order.status !== "APPROVED") throw new HttpError(409, "This PayPal order has not been approved.");
+
+    const result = await this.request(config, `/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
+      method: "POST",
+      headers: { "PayPal-Request-Id": crypto.randomUUID() },
+      body: "{}"
+    });
+    if (result.status !== "COMPLETED") throw new PayPalApiError("PayPal did not complete the payment.");
+    return { orderId, status: result.status };
+  }
+}
+
+function sendJson(response, status, body) {
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(JSON.stringify(body));
+}
+
+async function readJsonBody(request) {
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    throw new HttpError(415, "Checkout requires a JSON request.");
+  }
+  if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) {
+    throw new HttpError(413, "Checkout request is too large.");
+  }
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, "Checkout request is too large.");
+    chunks.push(chunk);
+  }
+
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "Checkout request is invalid.");
+  }
+}
+
+function assertSameOrigin(request, siteBaseUrl) {
+  const origin = request.headers.origin;
+  if (!origin) return;
+  try {
+    if (new URL(origin).origin !== new URL(siteBaseUrl).origin) {
+      throw new HttpError(403, "Cross-origin checkout requests are not allowed.");
+    }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(403, "Checkout request origin is invalid.");
+  }
+}
+
+function createServer({ paypalClient = new PayPalClient(), siteBaseUrl } = {}) {
+  const port = Number(process.env.PORT || 3000);
+  const siteUrl = new URL(siteBaseUrl || process.env.SITE_BASE_URL || `http://localhost:${port}`);
+
+  return http.createServer(async (request, response) => {
+    const url = new URL(request.url, "http://localhost");
+    const captureMatch = url.pathname.match(/^\/api\/paypal\/orders\/([A-Z0-9-]+)\/capture$/i);
+
+    try {
+      if (url.pathname === "/api/paypal/orders") {
+        if (request.method !== "POST") {
+          response.setHeader("Allow", "POST");
+          return sendJson(response, 405, { error: "Method not allowed." });
+        }
+        assertSameOrigin(request, siteUrl);
+        const body = await readJsonBody(request);
+        const items = normalizeCart(body && body.items);
+        const order = await paypalClient.createOrder(items);
+        return sendJson(response, 201, order);
+      }
+
+      if (captureMatch) {
+        if (request.method !== "POST") {
+          response.setHeader("Allow", "POST");
+          return sendJson(response, 405, { error: "Method not allowed." });
+        }
+        assertSameOrigin(request, siteUrl);
+        const order = await paypalClient.captureOrder(captureMatch[1]);
+        return sendJson(response, 200, order);
+      }
+
+      if (url.pathname.startsWith("/api/")) return sendJson(response, 404, { error: "Not found." });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        response.setHeader("Allow", "GET, HEAD");
+        return sendJson(response, 405, { error: "Method not allowed." });
+      }
+
+      const requestedFile = decodeURIComponent(url.pathname === "/" ? "index.html" : url.pathname.slice(1));
+      if (!PUBLIC_FILES.has(requestedFile)) return sendJson(response, 404, { error: "Not found." });
+      const filePath = path.join(ROOT, requestedFile);
+      const contents = await fs.promises.readFile(filePath);
+      response.writeHead(200, {
+        "Content-Type": CONTENT_TYPES[path.extname(requestedFile)],
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      });
+      response.end(request.method === "HEAD" ? undefined : contents);
+    } catch (error) {
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      if (error instanceof HttpError) return sendJson(response, error.status, { error: error.message });
+      if (error instanceof PayPalConfigurationError) {
+        return sendJson(response, 503, { error: "PayPal checkout is not configured on the server." });
+      }
+      console.error("Checkout request failed:", error.message);
+      return sendJson(response, 502, { error: "Unable to process PayPal checkout. Please try again." });
+    }
+  });
+}
+
+if (require.main === module) {
+  const server = createServer();
+  const port = Number(process.env.PORT || 3000);
+  const host = process.env.HOST || "127.0.0.1";
+  server.listen(port, host, () => {
+    console.log(`Beast-E5 storefront running at http://${host}:${port}`);
+  });
+}
+
+module.exports = { createServer, normalizeCart, PayPalClient };
