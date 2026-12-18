@@ -70,6 +70,28 @@ test("PayPal checkout validates cart products and returns an approval link", asy
   assert.equal(sourceResponse.status, 404);
 });
 
+test("checkout API returns JSON when PayPal credentials are missing", async t => {
+  const server = createServer({
+    paypalClient: new PayPalClient({})
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => {
+    server.closeAllConnections();
+    server.close(resolve);
+  }));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/paypal/orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ id: "mouse-viper", quantity: 1 }] })
+  });
+
+  assert.equal(response.status, 503);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  assert.deepEqual(await response.json(), {
+    error: "PayPal checkout is not configured on the server."
+  });
+});
+
 test("PayPal REST client creates an itemized order and captures only its signed order", async () => {
   const requests = [];
   let customId;

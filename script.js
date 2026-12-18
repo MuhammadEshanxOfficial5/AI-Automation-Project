@@ -418,6 +418,12 @@ if (checkoutButton) checkoutButton.addEventListener("click", async () => {
     } catch (error) {
       throw new Error("Checkout service is unavailable. Start the storefront server and try again.");
     }
+    if (!(response.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+      throw new Error(
+        `The current web server does not provide the PayPal checkout API (HTTP ${response.status}). ` +
+        'Run "npm.cmd start" in the project folder and open http://localhost:3000.'
+      );
+    }
     let result;
     try {
       result = await response.json();
