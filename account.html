@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080806">
+  <meta name="robots" content="noindex">
+  <title>My BEAST Account | Beast-E5 Technologies</title>
+  <link rel="icon" type="image/svg+xml" href="gamer-beast-e5-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header"><div class="header-main container"><a class="brand" href="index.html" aria-label="Beast-E5 Technologies home"><img class="brand-logo" src="gamer-beast-e5-logo.svg" alt=""><span class="brand-title">Beast-E5<small>Technologies</small></span></a><a class="text-link checkout-back" href="shop.html">← Back to shop</a></div></header>
+  <main class="account-page container">
+    <div class="checkout-heading"><span class="section-kicker">THE BEAST SQUAD</span><h1>My account</h1><p>Manage your local demo profile and order history.</p></div>
+    <p class="checkout-notice" id="account-page-message" role="status" aria-live="polite"></p>
+    <div class="account-page-grid">
+      <section class="checkout-panel">
+        <div class="checkout-panel-heading"><span>01</span><div><h2>Customer profile</h2><p>Your demo profile stays in this browser.</p></div></div>
+        <form class="profile-form" id="profile-form">
+          <label>Email address<input id="profile-email" type="email" readonly></label>
+          <label>Full name<input id="profile-name" maxlength="80" autocomplete="name"></label>
+          <label>Phone number <span>(optional)</span><input id="profile-phone" maxlength="30" autocomplete="tel"></label>
+          <label>Delivery address<input id="profile-address" maxlength="160" autocomplete="street-address"></label>
+          <button class="button button-primary" type="submit">Save demo profile</button>
+        </form>
+        <button class="button button-secondary account-logout" id="logout-button" type="button">Log out</button>
+      </section>
+      <section class="checkout-panel account-orders">
+        <div class="checkout-panel-heading"><span>02</span><div><h2>My orders</h2><p>Demo transactions only. No funds were transferred.</p></div></div>
+        <div id="account-orders-list"></div>
+      </section>
+    </div>
+    <p class="checkout-disclaimer">LOCAL DEMO ACCOUNT · Not production-grade authentication. Use fictional information only.</p>
+  </main>
+  <script src="script.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>

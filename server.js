@@ -29,7 +29,8 @@ const PRODUCTS = new Map([
 ]);
 const PUBLIC_FILES = new Set([
   "index.html", "shop.html", "deals.html", "new-arrivals.html", "about.html", "support.html",
-  "checkout-success.html", "checkout-cancel.html", "style.css", "script.js", "paypal-checkout.js",
+  "checkout.html", "account.html", "login.html", "register.html", "order-confirmation.html", "checkout-success.html", "checkout-cancel.html",
+  "style.css", "script.js", "checkout.js", "account.js", "auth-page.js", "order.js", "demo-payment-provider.js", "paypal-checkout.js",
   "gamer-beast-claws.svg", "gamer-beast-e5-logo.svg", "gamer-beast-mark.svg", "gaming-pc.png"
 ]);
 const CONTENT_TYPES = {

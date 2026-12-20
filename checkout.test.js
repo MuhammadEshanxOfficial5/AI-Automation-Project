@@ -121,6 +121,24 @@ test("checkout API handles preflight, rejects other origins, and returns JSON wh
   });
 });
 
+test("storefront serves local demo checkout, account, and order pages without payment credentials", async t => {
+  const server = createServer({ paypalClient: new PayPalClient({}) });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => {
+    server.closeAllConnections();
+    server.close(resolve);
+  }));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  for (const file of [
+    "checkout.html", "account.html", "login.html", "register.html", "order-confirmation.html",
+    "checkout.js", "account.js", "auth-page.js", "order.js", "demo-payment-provider.js"
+  ]) {
+    const response = await fetch(`${baseUrl}/${file}`);
+    assert.equal(response.status, 200, `${file} should be publicly served`);
+  }
+});
+
 test("PayPal REST client creates an itemized order and captures only its signed order", async () => {
   const requests = [];
   let customId;

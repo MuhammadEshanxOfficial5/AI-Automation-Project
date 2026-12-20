@@ -1,17 +1,5 @@
-# PayPal Checkout setup
+# Legacy PayPal API
 
-The storefront uses PayPal Checkout with a Node.js server. PayPal credentials stay on the server; never add them to browser JavaScript or commit `.env`.
+The storefront checkout has been switched to the local demo-only payment workflow documented in [DEMO_CHECKOUT.md](./DEMO_CHECKOUT.md). It does not call PayPal and does not require credentials, merchant accounts, or a third-party payment service.
 
-## Test with PayPal Sandbox
-
-1. Create a REST app in the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/applications/sandbox).
-2. In PowerShell, copy `.env.example` to `.env` with `Copy-Item .env.example .env`. Set `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` to that sandbox app's credentials. Keep `PAYPAL_ENV=sandbox`.
-3. Run `npm.cmd start` from this project directory. This starts the Node backend on port `3000`; it works even before `.env` exists, but checkout requires real Sandbox credentials.
-4. Open `http://localhost:3000`, or use VS Code Live Server on port `5500`. The storefront sends checkout and capture requests to the Node API on port `3000`; the backend allows those local origins.
-5. Add a product, choose **Buy now**, then **Continue to checkout**. Approve the payment using a PayPal Sandbox personal test account.
-
-The server validates product IDs and quantities and calculates prices from its own catalog. Checkout currently charges the displayed product subtotal in USD; shipping and tax calculation have not been configured.
-
-## Go live
-
-Use live app credentials only after sandbox testing. Set `PAYPAL_ENV=live`, use the live client ID and secret, set `SITE_BASE_URL` to the site's HTTPS origin, and set `CHECKOUT_ALLOWED_ORIGINS` to the exact comma-separated frontend origins. `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` are required; `PAYPAL_ENV` defaults to `sandbox`, and `SITE_BASE_URL`, `PORT`, and `HOST` have local defaults. Deploy the Node server with the credentials set as environment secrets. Do not commit the real `.env` file.
+The `server.js` PayPal API and its related callback pages remain in the project for compatibility with the earlier prototype, but they are not used by the storefront's cart, Buy Now, or demo payment flow. Do not configure live credentials for local demo testing.

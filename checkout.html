@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080806">
+  <meta name="robots" content="noindex">
+  <title>Demo Checkout | Beast-E5 Technologies</title>
+  <link rel="icon" type="image/svg+xml" href="gamer-beast-e5-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-main container">
+      <a class="brand" href="index.html" aria-label="Beast-E5 Technologies home">
+        <img class="brand-logo" src="gamer-beast-e5-logo.svg" alt="">
+        <span class="brand-title">Beast-E5<small>Technologies</small></span>
+      </a>
+      <a class="text-link checkout-back" href="shop.html">← Continue shopping</a>
+    </div>
+  </header>
+  <main class="checkout-workflow container">
+    <div class="checkout-heading">
+      <span class="section-kicker">BEAST MODE CHECKOUT · DEMO ONLY</span>
+      <h1>Complete your order</h1>
+      <p>Use fictional contact details only. No real payment is collected.</p>
+    </div>
+    <p class="checkout-notice" id="checkout-notice" role="alert" aria-live="polite"></p>
+    <div class="checkout-layout">
+      <form class="checkout-form" id="checkout-form" novalidate>
+        <section class="checkout-panel" aria-labelledby="customer-heading">
+          <div class="checkout-panel-heading"><span>01</span><div><h2 id="customer-heading">Customer information</h2><p>Guest checkout is available, or sign in to save this order to your account.</p></div></div>
+          <div class="checkout-fields">
+            <label>Full name<input id="customer-name" name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
+            <label>Email address<input id="customer-email" name="email" type="email" autocomplete="email" required maxlength="120"></label>
+            <label>Phone number <span>(optional)</span><input id="customer-phone" name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
+            <label class="checkout-address">Delivery address<input id="customer-address" name="address" autocomplete="street-address" required minlength="8" maxlength="160"></label>
+          </div>
+        </section>
+        <section class="checkout-panel" aria-labelledby="payment-heading">
+          <div class="checkout-panel-heading"><span>02</span><div><h2 id="payment-heading">Demo payment method</h2><p>These local simulations never contact a bank, wallet, or payment provider.</p></div></div>
+          <div class="payment-options">
+            <label class="payment-option"><input type="radio" name="payment-method" value="card" checked><span class="payment-option-icon">▣</span><span><strong>Demo Card Payment</strong><small>Test-only · no card details requested</small></span><b>DEMO</b></label>
+            <label class="payment-option"><input type="radio" name="payment-method" value="wallet"><span class="payment-option-icon">◈</span><span><strong>Demo Wallet Payment</strong><small>Simulated locally · no wallet login</small></span><b>DEMO</b></label>
+            <label class="payment-option"><input type="radio" name="payment-method" value="cod"><span class="payment-option-icon">⌂</span><span><strong>Cash on Delivery</strong><small>Simulated order · no collection scheduled</small></span><b>DEMO</b></label>
+          </div>
+          <p class="demo-card-note" id="demo-card-note">Fictional test card reference: <strong>4242 4242 4242 4242</strong> · 12/30 · 123. This is display-only; never enter a real card.</p>
+          <label class="failure-toggle"><input id="simulate-failure" type="checkbox"><span>Simulate a declined payment (testing only)</span></label>
+        </section>
+        <div class="checkout-processing" id="checkout-processing" role="status" aria-live="polite" hidden><span class="processing-spinner" aria-hidden="true"></span><span>Simulating secure demo payment…</span></div>
+        <div class="payment-failure" id="payment-failure" role="alert" hidden>
+          <strong>Demo payment failed</strong>
+          <p>No order was created and no payment was made. You can retry or cancel.</p>
+          <div><button class="button button-primary" type="button" id="retry-payment">Retry payment</button><button class="button button-secondary" type="button" id="cancel-payment">Cancel payment</button></div>
+        </div>
+        <button class="button button-primary checkout-pay-button" id="pay-button" type="submit">Place demo order <span>→</span></button>
+        <p class="checkout-disclaimer">DEMO TRANSACTION ONLY · No funds move and no real payment is processed.</p>
+      </form>
+      <aside class="checkout-summary" aria-labelledby="summary-heading">
+        <div class="checkout-summary-heading"><span class="section-kicker">YOUR LOADOUT</span><h2 id="summary-heading">Order summary</h2></div>
+        <div class="checkout-items" id="checkout-items"></div>
+        <div class="checkout-totals">
+          <div><span>Subtotal</span><strong id="checkout-subtotal">$0.00</strong></div>
+          <div><span>Shipping</span><strong id="checkout-shipping">$0.00</strong></div>
+          <div class="checkout-grand-total"><span>Total</span><strong id="checkout-total">$0.00</strong></div>
+          <small>Free delivery on orders over $150. No tax is calculated in this demo.</small>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <script src="script.js"></script>
+  <script src="demo-payment-provider.js"></script>
+  <script src="checkout.js"></script>
+</body>
+</html>

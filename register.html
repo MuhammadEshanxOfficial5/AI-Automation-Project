@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080806">
+  <meta name="robots" content="noindex">
+  <title>Create Account | Beast-E5 Technologies</title>
+  <link rel="icon" type="image/svg+xml" href="gamer-beast-e5-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-auth-mode="register">
+  <header class="site-header"><div class="header-main container"><a class="brand" href="index.html" aria-label="Beast-E5 Technologies home"><img class="brand-logo" src="gamer-beast-e5-logo.svg" alt=""><span class="brand-title">Beast-E5<small>Technologies</small></span></a><a class="text-link checkout-back" href="shop.html">← Back to shop</a></div></header>
+  <main class="auth-page container">
+    <section class="auth-panel">
+      <span class="section-kicker">JOIN THE BEAST SQUAD</span>
+      <h1>Create your demo account</h1>
+      <p>Your local account lets you save a demo profile and see your orders.</p>
+      <form class="auth-form" id="auth-page-form">
+        <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
+        <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <button class="button button-primary" type="submit">Create demo account <span>→</span></button>
+      </form>
+      <p class="auth-message" id="auth-page-message" role="alert" aria-live="polite"></p>
+      <p class="auth-switch">Already have an account? <a href="login.html">Sign in</a></p>
+      <p class="checkout-disclaimer">LOCAL DEMO AUTHENTICATION · Not production-grade. Use fictional information only.</p>
+    </section>
+  </main>
+  <script src="script.js"></script>
+  <script src="auth-page.js"></script>
+</body>
+</html>

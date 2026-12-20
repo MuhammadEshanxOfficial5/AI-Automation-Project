@@ -41,20 +41,18 @@ const products = [
 
 const CART_STORAGE_KEY = "beast-e5-cart-v1";
 const FAVORITES_STORAGE_KEY = "beast-e5-favorites-v1";
-const checkoutApiBaseUrl = (() => {
-  if (typeof window.BEAST_E5_CHECKOUT_API_BASE_URL === "string") {
-    return window.BEAST_E5_CHECKOUT_API_BASE_URL.replace(/\/$/, "");
-  }
-  if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
-    return "http://127.0.0.1:3000";
-  }
-  return "";
-})();
+const MAX_CART_QUANTITY = 999999;
+const ACCOUNTS_STORAGE_KEY = "beast-e5-demo-accounts-v1";
+const CURRENT_ACCOUNT_KEY = "beast-e5-demo-current-account-v1";
+const CHECKOUT_SESSION_KEY = "beast-e5-checkout-session-v1";
 const imageUrl = (photoId, width = 620) =>
   `https://images.unsplash.com/${photoId}?auto=format&fit=max&w=${width}&q=80`;
 const fallbackImageUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#142b42"/><stop offset="1" stop-color="#080d15"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><path d="M400 145 540 225v150l-140 80-140-80V225z" fill="none" stroke="#39a9ff" stroke-width="8"/><path d="m425 210-105 145h85l-25 75 110-150h-80z" fill="#39a9ff"/><text x="400" y="520" fill="#eaf5ff" font-family="Arial,sans-serif" font-size="26" text-anchor="middle" letter-spacing="8">BEAST-E5</text></svg>'
 )}`;
+window.BEAST_PRODUCTS = products;
+window.BEAST_IMAGE_URL = imageUrl;
+window.BEAST_FALLBACK_IMAGE_URL = fallbackImageUrl;
 
 const elements = {
   categoryGrid: document.querySelector("#category-grid"),
@@ -93,13 +91,66 @@ let favorites = readStorage(FAVORITES_STORAGE_KEY, []);
 if (!Array.isArray(favorites)) favorites = [];
 let toastTimeout;
 
+const demoAccounts = [
+  { email: "customer@beast.demo", passwordHash: "acaa791e6987212513133525cfe45fbabffed1ad8a1da400461066fa592821cc", profile: {} },
+  { email: "gamer@beast.demo", passwordHash: "51f5921f8d0b53d35b906c507b24a4f1a7c1135d3c25436698895533aa3189a1", profile: {} }
+];
+let accounts = readStorage(ACCOUNTS_STORAGE_KEY, []);
+if (!Array.isArray(accounts)) accounts = [];
+for (const demoAccount of demoAccounts) {
+  if (!accounts.some(account => account && account.email === demoAccount.email)) accounts.push(demoAccount);
+}
+persist(ACCOUNTS_STORAGE_KEY, accounts);
+let signedInUser = accounts.find(account => account && account.email === readStorage(CURRENT_ACCOUNT_KEY, "")) || null;
+
 function persist(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch (error) {
     console.warn(`Could not save ${key} to local storage.`, error);
     showToast("Your browser couldn't save this change for next time.");
+    return false;
   }
+}
+
+function createId() {
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function updateAccountHeader() {
+  document.querySelectorAll(".account-trigger").forEach(button => {
+    const label = button.querySelector("span");
+    if (label) label.textContent = signedInUser ? "My account" : "Log in";
+    button.setAttribute("aria-label", signedInUser ? "Open my account" : "Log in");
+  });
+  const signupButton = document.querySelector("#signup-trigger");
+  if (signupButton) signupButton.hidden = Boolean(signedInUser);
+}
+
+function beginCheckout(items, mode) {
+  if (!Array.isArray(items) || items.length === 0) {
+    showToast("Your cart is empty. Add gear before checkout.");
+    return;
+  }
+  const session = {
+    id: createId(),
+    mode,
+    items: items.map(item => ({ id: item.id, quantity: item.quantity }))
+  };
+  if (!persist(CHECKOUT_SESSION_KEY, session)) return;
+  window.location.assign("checkout.html");
+}
+
+async function passwordHash(email, password) {
+  if (!window.crypto || !window.crypto.subtle) {
+    throw new Error("Secure local sign-in is unavailable. Please open this demo from the storefront server.");
+  }
+  const input = new TextEncoder().encode(`BEAST-LOCAL-DEMO::${email}::${password}`);
+  const digest = await window.crypto.subtle.digest("SHA-256", input);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function renderCategories() {
@@ -201,7 +252,9 @@ function showToast(message) {
 }
 
 function updateCart() {
-  cart = cart.filter(item => products.some(product => product.id === item.id) && Number.isInteger(item.quantity) && item.quantity > 0);
+  cart = cart.filter(item => item && typeof item.id === "string" &&
+    products.some(product => product.id === item.id) &&
+    Number.isSafeInteger(item.quantity) && item.quantity > 0 && item.quantity <= MAX_CART_QUANTITY);
   persist(CART_STORAGE_KEY, cart);
   const totalItems = cart.reduce((total, item) => total + item.quantity, 0);
   const totalPrice = cart.reduce((total, item) => {
@@ -249,6 +302,10 @@ function addToCart(productId, openDrawer = false) {
     return;
   }
   const item = cart.find(entry => entry.id === productId);
+  if (item && item.quantity >= MAX_CART_QUANTITY) {
+    showToast("The maximum quantity per product has been reached.");
+    return;
+  }
   if (item) item.quantity += 1;
   else cart.push({ id: productId, quantity: 1 });
   updateCart();
@@ -286,7 +343,10 @@ function handleProductAction(event) {
   if (!button) return;
   const { action, id } = button.dataset;
   if (action === "add") addToCart(id);
-  if (action === "buy") addToCart(id, true);
+  if (action === "buy") {
+    const product = products.find(entry => entry.id === id);
+    if (product) beginCheckout([{ id: product.id, quantity: 1 }], "buy-now");
+  }
   if (action === "favorite") {
     favorites = favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id];
     persist(FAVORITES_STORAGE_KEY, favorites);
@@ -300,6 +360,10 @@ function handleCartAction(event) {
   if (!button) return;
   const item = cart.find(entry => entry.id === button.dataset.id);
   if (!item) return;
+  if (button.dataset.action === "increase" && item.quantity >= MAX_CART_QUANTITY) {
+    showToast("The maximum quantity per product has been reached.");
+    return;
+  }
   if (button.dataset.action === "increase") item.quantity += 1;
   if (button.dataset.action === "decrease") item.quantity -= 1;
   if (button.dataset.action === "remove" || item.quantity < 1) {
@@ -310,12 +374,15 @@ function handleCartAction(event) {
 
 function setAccountMode(mode) {
   const isSignup = mode === "signup";
+  const dialog = document.querySelector("#account-dialog");
+  if (!dialog) return;
+  dialog.dataset.mode = mode;
   document.querySelector("#account-title").textContent = isSignup ? "Create your account" : "Sign in";
   document.querySelector("#account-submit").innerHTML = `${isSignup ? "Create account" : "Sign in"} <span>→</span>`;
   document.querySelector("#account-password").autocomplete = isSignup ? "new-password" : "current-password";
   document.querySelector("#account-switch").innerHTML = isSignup
-    ? 'Already in the squad? <button type="button">Sign in</button>'
-    : 'New here? <button type="button">Create an account</button>';
+    ? 'Already in the squad? <button type="button">Sign in</button> · <a href="login.html">Open login page</a>'
+    : 'New here? <button type="button">Create an account</button> · <a href="register.html">Open registration page</a>';
   document.querySelector("#account-message").textContent = "";
 }
 
@@ -387,6 +454,10 @@ document.addEventListener("keydown", event => {
 });
 
 document.querySelectorAll(".account-trigger").forEach(button => button.addEventListener("click", () => {
+  if (signedInUser) {
+    window.location.assign("account.html");
+    return;
+  }
   setAccountMode("signin");
   document.querySelector("#account-dialog").showModal();
 }));
@@ -404,53 +475,44 @@ if (accountSwitch) accountSwitch.addEventListener("click", event => {
   setAccountMode(isSignup ? "signin" : "signup");
 });
 const accountForm = document.querySelector("#account-form");
-if (accountForm) accountForm.addEventListener("submit", event => {
+if (accountForm) accountForm.addEventListener("submit", async event => {
   event.preventDefault();
-  const isSignup = document.querySelector("#account-title").textContent !== "Sign in";
-  document.querySelector("#account-message").textContent = isSignup
-    ? "Account preview created. Sign-in remains demo-only."
-    : "Welcome back! Sign-in is a storefront demo.";
-});
-const checkoutButton = document.querySelector("#checkout-button");
-if (checkoutButton) checkoutButton.addEventListener("click", async () => {
-  if (cart.length === 0) return;
-  checkoutButton.disabled = true;
-  checkoutButton.textContent = "Connecting to PayPal...";
+  const message = document.querySelector("#account-message");
+  const email = document.querySelector("#account-email").value.trim().toLowerCase();
+  const password = document.querySelector("#account-password").value;
+  const isSignup = document.querySelector("#account-dialog").dataset.mode === "signup";
+  message.textContent = "";
   try {
-    let response;
-    try {
-      response = await fetch(`${checkoutApiBaseUrl}/api/paypal/orders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: cart })
-      });
-    } catch (error) {
-      throw new Error("Checkout service is unavailable. Start the storefront server and try again.");
+    const hash = await passwordHash(email, password);
+    const existing = accounts.find(account => account && account.email === email);
+    if (isSignup) {
+      if (existing) throw new Error("An account with this email already exists. Sign in instead.");
+      const newAccount = { email, passwordHash: hash, profile: {} };
+      accounts.push(newAccount);
+      if (!persist(ACCOUNTS_STORAGE_KEY, accounts)) {
+        accounts.pop();
+        throw new Error("Could not save your demo account in this browser. Check storage and try again.");
+      }
+      signedInUser = newAccount;
+    } else {
+      if (!existing || existing.passwordHash !== hash) throw new Error("Email or password is incorrect.");
+      signedInUser = existing;
     }
-    if (!(response.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
-      throw new Error(
-        `The current web server does not provide the PayPal checkout API (HTTP ${response.status}). ` +
-        'Run "npm.cmd start" in the project folder and open http://localhost:3000.'
-      );
+    if (!persist(CURRENT_ACCOUNT_KEY, signedInUser.email)) {
+      signedInUser = null;
+      updateAccountHeader();
+      throw new Error("Your account was verified, but this browser couldn't save the sign-in session.");
     }
-    let result;
-    try {
-      result = await response.json();
-    } catch (error) {
-      throw new Error("Checkout service returned an invalid response. Please try again.");
-    }
-    if (!response.ok) throw new Error(result.error || "PayPal checkout could not be started.");
-    if (typeof result.approvalUrl !== "string" || !result.approvalUrl.startsWith("https://")) {
-      throw new Error("PayPal did not provide a valid approval link.");
-    }
-    window.location.assign(result.approvalUrl);
+    updateAccountHeader();
+    document.querySelector("#account-dialog").close();
+    accountForm.reset();
+    showToast(isSignup ? "Demo account created. Welcome to BEAST." : "Welcome back to BEAST.");
   } catch (error) {
-    console.error("Could not start PayPal checkout.", error);
-    showToast(error.message);
-    checkoutButton.disabled = false;
-    checkoutButton.innerHTML = "Continue to checkout <span>→</span>";
+    message.textContent = error.message;
   }
 });
+const checkoutButton = document.querySelector("#checkout-button");
+if (checkoutButton) checkoutButton.addEventListener("click", () => beginCheckout(cart, "cart"));
 const newsletterForm = document.querySelector("#newsletter-form");
 if (newsletterForm) newsletterForm.addEventListener("submit", event => {
   event.preventDefault();
@@ -469,3 +531,4 @@ if (mainNav) mainNav.addEventListener("click", () => {
   mainNav.classList.remove("is-open");
   if (mobileMenuToggle) mobileMenuToggle.setAttribute("aria-expanded", "false");
 });
+updateAccountHeader();
