@@ -52,6 +52,194 @@ class PayPalConfigurationError extends Error {}
 
 class PayPalApiError extends Error {}
 
+class SupabaseConfigurationError extends Error {}
+
+class SupabaseApiError extends Error {}
+
+function normalizeDemoOrder(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new HttpError(400, "The order request is invalid.");
+  }
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const sessionId = body && body.checkoutSessionId;
+  const customer = body && body.customer;
+  const accountEmail = body && body.accountEmail;
+
+  if (typeof sessionId !== "string" ||
+      !/^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(sessionId)) {
+    throw new HttpError(400, "The checkout session is invalid.");
+  }
+  if (!customer || typeof customer !== "object" || Array.isArray(customer) ||
+      typeof customer.name !== "string" || customer.name.trim().length < 2 || customer.name.length > 80 ||
+      typeof customer.email !== "string" || customer.email.length > 254 || !emailPattern.test(customer.email) ||
+      typeof customer.phone !== "string" || customer.phone.length > 30 ||
+      typeof customer.address !== "string" || customer.address.trim().length < 8 || customer.address.length > 160) {
+    throw new HttpError(400, "Customer details are invalid.");
+  }
+  if (accountEmail !== null && accountEmail !== undefined &&
+      (typeof accountEmail !== "string" || accountEmail.length > 254 || !emailPattern.test(accountEmail))) {
+    throw new HttpError(400, "The account email is invalid.");
+  }
+  if (!["card", "wallet", "cod"].includes(body.paymentMethod)) {
+    throw new HttpError(400, "The demo payment method is invalid.");
+  }
+  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > PRODUCTS.size) {
+    throw new HttpError(400, "The order items are invalid.");
+  }
+
+  const seen = new Set();
+  const items = body.items.map(item => {
+    if (!item || typeof item.id !== "string" || !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1 || item.quantity > 999999 || seen.has(item.id)) {
+      throw new HttpError(400, "The order items are invalid.");
+    }
+    const product = PRODUCTS.get(item.id);
+    if (!product) throw new HttpError(400, "The order contains an unavailable product.");
+    seen.add(item.id);
+    return {
+      id: item.id,
+      name: product.name,
+      quantity: item.quantity,
+      unitPrice: product.cents / 100,
+      lineTotal: product.cents * item.quantity / 100
+    };
+  });
+  const subtotalCents = items.reduce((sum, item) => sum + Math.round(item.lineTotal * 100), 0);
+  const shippingCents = subtotalCents >= 15000 ? 0 : 999;
+  const orderDate = new Date().toISOString();
+  const paymentStatus = body.paymentMethod === "cod" ? "DEMO_COD_PENDING" : "DEMO_APPROVED";
+
+  return {
+    orderId: `BEAST-${orderDate.slice(0, 10).replaceAll("-", "")}-${crypto.randomUUID().toUpperCase()}`,
+    checkoutSessionId: sessionId,
+    accountEmail: accountEmail || null,
+    customerEmail: customer.email.trim().toLowerCase(),
+    customer: {
+      name: customer.name.trim(),
+      email: customer.email.trim().toLowerCase(),
+      phone: customer.phone.trim(),
+      address: customer.address.trim()
+    },
+    items,
+    subtotal: subtotalCents / 100,
+    shipping: shippingCents / 100,
+    total: (subtotalCents + shippingCents) / 100,
+    paymentMethod: body.paymentMethod,
+    paymentStatus,
+    paymentMessage: "Demo payment simulation completed. No funds were transferred.",
+    orderDate
+  };
+}
+
+class SupabaseOrdersClient {
+  constructor(env = process.env, fetchImpl = globalThis.fetch) {
+    this.env = env;
+    this.fetch = fetchImpl;
+  }
+
+  getConfig() {
+    const projectUrl = this.env.SUPABASE_URL;
+    const serviceRoleKey = this.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!projectUrl && !serviceRoleKey) return null;
+    if (!projectUrl || !serviceRoleKey) {
+      throw new SupabaseConfigurationError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must both be configured.");
+    }
+
+    let url;
+    try {
+      url = new URL(projectUrl);
+    } catch {
+      throw new SupabaseConfigurationError("SUPABASE_URL must be a valid project URL.");
+    }
+    if ((url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) ||
+        url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+      throw new SupabaseConfigurationError("SUPABASE_URL must be an HTTPS project URL.");
+    }
+    return { projectUrl: url.origin, serviceRoleKey };
+  }
+
+  isConfigured() {
+    return this.getConfig() !== null;
+  }
+
+  async request(config, url, options = {}) {
+    const response = await this.fetch(url, {
+      ...options,
+      headers: {
+        apikey: config.serviceRoleKey,
+        Authorization: `Bearer ${config.serviceRoleKey}`,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+    const text = await response.text();
+    let result;
+    try {
+      result = text ? JSON.parse(text) : null;
+    } catch {
+      throw new SupabaseApiError("Supabase returned an invalid response.");
+    }
+    if (!response.ok) throw new SupabaseApiError(`Supabase request failed with status ${response.status}.`);
+    return result;
+  }
+
+  async createOrder(order) {
+    const config = this.getConfig();
+    if (!config) throw new SupabaseConfigurationError("Supabase order storage is not configured.");
+
+    const row = {
+      order_id: order.orderId,
+      checkout_session_id: order.checkoutSessionId,
+      account_email: order.accountEmail,
+      customer_email: order.customerEmail,
+      customer: order.customer,
+      items: order.items,
+      subtotal: order.subtotal,
+      shipping: order.shipping,
+      total: order.total,
+      payment_method: order.paymentMethod,
+      payment_status: order.paymentStatus,
+      payment_message: order.paymentMessage,
+      order_date: order.orderDate
+    };
+    const endpoint = `${config.projectUrl}/rest/v1/orders?on_conflict=checkout_session_id`;
+    const inserted = await this.request(config, endpoint, {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify(row)
+    });
+    if (Array.isArray(inserted) && inserted.length > 0) return this.fromRow(inserted[0]);
+
+    const query = new URLSearchParams({
+      select: "*",
+      checkout_session_id: `eq.${order.checkoutSessionId}`
+    });
+    const existing = await this.request(config, `${config.projectUrl}/rest/v1/orders?${query}`);
+    if (!Array.isArray(existing) || !existing[0]) {
+      throw new SupabaseApiError("Supabase did not return the saved order.");
+    }
+    return this.fromRow(existing[0]);
+  }
+
+  fromRow(row) {
+    return {
+      orderId: row.order_id,
+      checkoutSessionId: row.checkout_session_id,
+      accountEmail: row.account_email,
+      customerEmail: row.customer_email,
+      customer: row.customer,
+      items: row.items,
+      subtotal: Number(row.subtotal),
+      shipping: Number(row.shipping),
+      total: Number(row.total),
+      paymentMethod: row.payment_method,
+      paymentStatus: row.payment_status,
+      paymentMessage: row.payment_message,
+      orderDate: row.order_date
+    };
+  }
+}
+
 function normalizeCart(items) {
   if (!Array.isArray(items) || items.length === 0 || items.length > PRODUCTS.size) {
     throw new HttpError(400, "Your cart is empty or invalid.");
@@ -306,7 +494,7 @@ async function readJsonBody(request) {
   }
 }
 
-function configureCors(request, response, allowedOrigins) {
+function configureCors(request, response, allowedOrigins, allowedMethods = "POST, OPTIONS") {
   const origin = request.headers.origin;
   if (!origin) return null;
   let requestOrigin;
@@ -321,14 +509,18 @@ function configureCors(request, response, allowedOrigins) {
   }
 
   response.setHeader("Access-Control-Allow-Origin", requestOrigin);
-  response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  response.setHeader("Access-Control-Allow-Methods", allowedMethods);
   response.setHeader("Access-Control-Allow-Headers", "Content-Type");
   response.setHeader("Access-Control-Max-Age", "600");
   response.setHeader("Vary", "Origin");
   return requestOrigin;
 }
 
-function createServer({ paypalClient = new PayPalClient(), siteBaseUrl } = {}) {
+function createServer({
+  paypalClient = new PayPalClient(),
+  ordersClient = new SupabaseOrdersClient(),
+  siteBaseUrl
+} = {}) {
   const port = Number(process.env.PORT || 3000);
   const siteUrl = new URL(siteBaseUrl || process.env.SITE_BASE_URL || `http://localhost:${port}`);
   const allowedOrigins = getAllowedOrigins(siteUrl.origin, process.env.CHECKOUT_ALLOWED_ORIGINS);
@@ -339,13 +531,34 @@ function createServer({ paypalClient = new PayPalClient(), siteBaseUrl } = {}) {
 
     try {
       const isCreateOrder = url.pathname === "/api/paypal/orders";
+      const isSupabaseConfig = url.pathname === "/api/config";
+      const isCreateDemoOrder = url.pathname === "/api/orders";
       let requestOrigin = null;
-      if (isCreateOrder || captureMatch) {
-        requestOrigin = configureCors(request, response, allowedOrigins);
+      if (isCreateOrder || captureMatch || isSupabaseConfig || isCreateDemoOrder) {
+        const allowedMethods = isSupabaseConfig ? "GET, OPTIONS" : "POST, OPTIONS";
+        requestOrigin = configureCors(request, response, allowedOrigins, allowedMethods);
         if (request.method === "OPTIONS") {
           response.writeHead(204);
           return response.end();
         }
+      }
+
+      if (isSupabaseConfig) {
+        if (request.method !== "GET") {
+          response.setHeader("Allow", "GET, OPTIONS");
+          return sendJson(response, 405, { error: "Method not allowed." });
+        }
+        return sendJson(response, 200, { supabaseEnabled: ordersClient.isConfigured() });
+      }
+
+      if (isCreateDemoOrder) {
+        if (request.method !== "POST") {
+          response.setHeader("Allow", "POST, OPTIONS");
+          return sendJson(response, 405, { error: "Method not allowed." });
+        }
+        const body = await readJsonBody(request);
+        const order = normalizeDemoOrder(body);
+        return sendJson(response, 201, await ordersClient.createOrder(order));
       }
 
       if (isCreateOrder) {
@@ -393,6 +606,13 @@ function createServer({ paypalClient = new PayPalClient(), siteBaseUrl } = {}) {
       if (error instanceof PayPalConfigurationError) {
         return sendJson(response, 503, { error: "PayPal checkout is not configured on the server." });
       }
+      if (error instanceof SupabaseConfigurationError) {
+        return sendJson(response, 503, { error: "Supabase order storage is not configured correctly." });
+      }
+      if (error instanceof SupabaseApiError) {
+        console.error("Supabase order request failed:", error.message);
+        return sendJson(response, 502, { error: "Could not save the order to Supabase. Please try again." });
+      }
       console.error("Checkout request failed:", error.message);
       return sendJson(response, 502, { error: "Unable to process PayPal checkout. Please try again." });
     }
@@ -408,4 +628,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, normalizeCart, PayPalClient };
+module.exports = {
+  createServer,
+  normalizeCart,
+  normalizeDemoOrder,
+  PayPalClient,
+  SupabaseOrdersClient
+};

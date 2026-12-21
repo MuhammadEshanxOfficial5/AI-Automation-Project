@@ -1,6 +1,6 @@
 # BEAST demo checkout
 
-This educational checkout runs locally. It uses browser `localStorage` for demo accounts, profile details, the cart, and orders. The mock provider simulates success or failure in the browser; it never sends payment or customer data to a payment provider.
+This educational checkout runs locally. It uses browser `localStorage` for demo accounts, profile details, and the cart. Orders are stored locally unless Supabase is configured; when configured, the server writes demo orders to Supabase and keeps a local copy for the existing order-history pages. The mock provider simulates success or failure in the browser; it never sends payment or customer data to a payment provider.
 
 ## Start the storefront
 
@@ -12,7 +12,15 @@ From this directory, run:
 npm.cmd start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). No `.env` file or PayPal credentials are needed. Use the same `localhost:3000` origin for consistent browser storage. Stop the server with Ctrl+C.
+Open [http://localhost:3000](http://localhost:3000). No `.env` file or PayPal credentials are needed for local-only use. Use the same `localhost:3000` origin for consistent browser storage. Stop the server with Ctrl+C.
+
+## Optional Supabase order storage
+
+1. In the Supabase dashboard, open **SQL Editor** and run [the orders migration](./supabase/migrations/20261221000000_create_orders.sql).
+2. Copy `.env.example` to `.env` and set `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY` from the project's API settings. Keep the service-role key only in this server-side `.env`; never put it in browser code or commit it.
+3. Restart the storefront. Orders made after setup are stored in the `public.orders` table. Without both settings, checkout continues in local-only mode; if Supabase is configured but unavailable, checkout displays an error instead of silently treating the save as successful.
+
+The migration enables row-level security and grants table access only to the backend's service role. This project still uses simulated payments and browser-local demo accounts; the Supabase orders are not authenticated, paid, or suitable as a production fulfillment record. Use fictional customer details.
 
 ## Demo accounts
 

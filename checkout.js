@@ -186,28 +186,36 @@ function createUniqueOrderId(orders) {
   return orderId;
 }
 
-function createOrder(payment, customer, method, amount) {
+async function createOrder(payment, customer, method, amount) {
   const orders = getOrders();
   const existing = orders.find(order => order && order.checkoutSessionId === session.id);
   if (existing) return existing;
   const accountEmail = readJson(CURRENT_ACCOUNT_KEY, "") || null;
-  const order = {
+  const items = checkoutItems.map(item => {
+    const product = catalog.get(item.id);
+    return {
+      id: product.id,
+      name: product.name,
+      image: product.image,
+      quantity: item.quantity,
+      unitPrice: product.price,
+      lineTotal: product.price * item.quantity
+    };
+  });
+  const remoteOrder = await saveOrderToSupabase({
+    checkoutSessionId: session.id,
+    accountEmail,
+    customer,
+    items: checkoutItems.map(item => ({ id: item.id, quantity: item.quantity })),
+    paymentMethod: method
+  });
+  const order = remoteOrder || {
     orderId: createUniqueOrderId(orders),
     checkoutSessionId: session.id,
     accountEmail,
     customerEmail: customer.email,
     customer,
-    items: checkoutItems.map(item => {
-      const product = catalog.get(item.id);
-      return {
-        id: product.id,
-        name: product.name,
-        image: product.image,
-        quantity: item.quantity,
-        unitPrice: product.price,
-        lineTotal: product.price * item.quantity
-      };
-    }),
+    items,
     subtotal: amount.subtotal,
     shipping: amount.shipping,
     total: amount.total,
@@ -219,6 +227,25 @@ function createOrder(payment, customer, method, amount) {
   orders.unshift(order);
   saveJson(ORDER_STORAGE_KEY, orders);
   return order;
+}
+
+async function saveOrderToSupabase(order) {
+  const configResponse = await fetch("/api/config");
+  if (!configResponse.ok) throw new Error("Could not check Supabase order storage configuration.");
+  const config = await configResponse.json();
+  if (typeof config.supabaseEnabled !== "boolean") {
+    throw new Error("The server returned an invalid Supabase configuration response.");
+  }
+  if (!config.supabaseEnabled) return null;
+
+  const response = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(order)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Could not save your order to Supabase.");
+  return result;
 }
 
 function showInvalidCheckout(message) {
@@ -278,7 +305,7 @@ form.addEventListener("submit", async event => {
     }
 
     persistCustomerProfile(customer.email, customer);
-    const order = createOrder(payment, customer, selectedMethod, amount);
+    const order = await createOrder(payment, customer, selectedMethod, amount);
     if (session.mode === "cart") removePurchasedCartItems(checkoutItems);
     if (readJson(CHECKOUT_SESSION_KEY, null)?.id === session.id) localStorage.removeItem(CHECKOUT_SESSION_KEY);
     window.location.replace(`order-confirmation.html?id=${encodeURIComponent(order.orderId)}`);

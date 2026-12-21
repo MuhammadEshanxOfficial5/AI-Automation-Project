@@ -2,7 +2,118 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { createServer, normalizeCart, PayPalClient } = require("./server");
+const {
+  createServer,
+  normalizeCart,
+  normalizeDemoOrder,
+  PayPalClient,
+  SupabaseOrdersClient
+} = require("./server");
+
+test("demo order API recalculates trusted catalog totals and validates order data", async t => {
+  let savedOrder;
+  const server = createServer({
+    ordersClient: {
+      isConfigured: () => false,
+      async createOrder(order) {
+        savedOrder = order;
+        return order;
+      }
+    }
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => {
+    server.closeAllConnections();
+    server.close(resolve);
+  }));
+  const endpoint = `http://127.0.0.1:${server.address().port}`;
+  const payload = {
+    checkoutSessionId: "123e4567-e89b-12d3-a456-426614174000",
+    accountEmail: "gamer@example.com",
+    customer: {
+      name: "Test Gamer",
+      email: "gamer@example.com",
+      phone: "555-0100",
+      address: "123 Test Street"
+    },
+    items: [{ id: "mouse-viper", quantity: 1, unitPrice: 0.01 }],
+    paymentMethod: "card"
+  };
+
+  const configResponse = await fetch(`${endpoint}/api/config`);
+  assert.deepEqual(await configResponse.json(), { supabaseEnabled: false });
+
+  const response = await fetch(`${endpoint}/api/orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  assert.equal(response.status, 201);
+  const order = await response.json();
+  assert.equal(order.subtotal, 79.99);
+  assert.equal(order.shipping, 9.99);
+  assert.equal(order.total, 89.98);
+  assert.equal(order.paymentStatus, "DEMO_APPROVED");
+  assert.match(order.orderId, /^BEAST-\d{8}-[A-F0-9-]+$/);
+  assert.deepEqual(savedOrder, order);
+
+  const invalidResponse = await fetch(`${endpoint}/api/orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...payload, items: [{ id: "not-a-product", quantity: 1 }] })
+  });
+  assert.equal(invalidResponse.status, 400);
+});
+
+test("Supabase orders client writes only through the server role and maps saved rows", async () => {
+  let requestUrl;
+  let requestOptions;
+  const client = new SupabaseOrdersClient({
+    SUPABASE_URL: "https://project-ref.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "server-only-test-key"
+  }, async (url, options) => {
+    requestUrl = url;
+    requestOptions = options;
+    const row = JSON.parse(options.body);
+    return Response.json([{
+      order_id: row.order_id,
+      checkout_session_id: row.checkout_session_id,
+      account_email: row.account_email,
+      customer_email: row.customer_email,
+      customer: row.customer,
+      items: row.items,
+      subtotal: "79.99",
+      shipping: "9.99",
+      total: "89.98",
+      payment_method: row.payment_method,
+      payment_status: row.payment_status,
+      payment_message: row.payment_message,
+      order_date: row.order_date
+    }]);
+  });
+
+  const normalized = normalizeDemoOrder({
+    checkoutSessionId: "123e4567-e89b-12d3-a456-426614174000",
+    accountEmail: null,
+    customer: {
+      name: "Test Gamer",
+      email: "gamer@example.com",
+      phone: "",
+      address: "123 Test Street"
+    },
+    items: [{ id: "mouse-viper", quantity: 1 }],
+    paymentMethod: "wallet"
+  });
+  const saved = await client.createOrder(normalized);
+
+  assert.equal(requestUrl, "https://project-ref.supabase.co/rest/v1/orders?on_conflict=checkout_session_id");
+  assert.equal(requestOptions.method, "POST");
+  assert.equal(requestOptions.headers.apikey, "server-only-test-key");
+  assert.equal(requestOptions.headers.Authorization, "Bearer server-only-test-key");
+  assert.equal(requestOptions.headers.Prefer, "resolution=ignore-duplicates,return=representation");
+  assert.equal(saved.total, 89.98);
+  assert.equal(saved.paymentMethod, "wallet");
+});
 
 test("PayPal checkout validates cart products and returns an approval link", async t => {
   let createdItems;
